@@ -4268,11 +4268,14 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           // optisch unterging und man nicht mehr auf den ersten Blick sah, welche
           // Bilder zum selben Tag gehoeren (Colins Feedback am Gold-Trade 03.11.22).
           '<div class="wl-trade-gesamt-tag">' +
-            '<div class="wl-trade-gesamt-tag-datum">📅 '+esc(wlDatumLabel(tageMap.get(d)[0]))+'</div>' +
+            // Nur EIN Signal an diesem Tag: Timeframe/Uhrzeit direkt in die Datumszeile (spart eine Zeile).
+            '<div class="wl-trade-gesamt-tag-datum">📅 '+esc(wlDatumLabel(tageMap.get(d)[0])) +
+              (tageMap.get(d).length === 1 ? '<span class="wl-tg-tf">'+esc(tageMap.get(d)[0].tf || '–')+(wlZeitLabel(tageMap.get(d)[0])?' · '+esc(wlZeitLabel(tageMap.get(d)[0])):'')+'</span>' : '') +
+            '</div>' +
             '<div class="wl-trade-gesamt-tagreihe">' +
               tageMap.get(d).map(s =>
                 '<div class="wl-trade-gesamt-gruppe">' +
-                  '<div class="wl-trade-gesamt-label">'+esc(s.tf || '–')+(wlZeitLabel(s)?' · '+esc(wlZeitLabel(s)):'')+'</div>' +
+                  (tageMap.get(d).length === 1 ? '' : '<div class="wl-trade-gesamt-label">'+esc(s.tf || '–')+(wlZeitLabel(s)?' · '+esc(wlZeitLabel(s)):'')+'</div>') +
                   // Bilder oben im eigenen Raster (ohne die Upload-Kachel - die zieht in
                   // die Fuss-Zeile darunter um, siehe wl-trade-gesamt-footer-row).
                   '<div class="tl-shots-wrap" id="wl-trade-gesamt-shots-'+s.id+'"></div>' +
