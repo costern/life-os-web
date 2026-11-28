@@ -3383,6 +3383,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         ...(scope.querySelector('.wle-boden1h') ? { boden1h: scope.querySelector('.wle-boden1h').value || null } : {}),
         ...(scope.querySelector('.wle-levelgruppe') ? { levelGruppe: scope.querySelector('.wle-levelgruppe').value || null } : {}),
         ...(scope.querySelector('.wle-mtfsig') ? { mtf: scope.querySelector('.wle-mtfsig').value } : {}),
+        ...(scope.querySelector('.wle-notesig') ? { note: scope.querySelector('.wle-notesig').value } : {}),
         ...wlFvgAuslesen(scope),
         // Event-Typ, Pivot-Level, Form und Boden-Typ gibt es auf der 50er-EMA-Retest-Seite
         // nicht mehr (Bottom-spezifische Felder, siehe istEma50Retest weiter oben) - die
@@ -3480,7 +3481,6 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       const frueh = q('wle-fruehmoeglich') ? q('wle-fruehmoeglich').value : '';
       const erg = {
         status, mtf,
-        note: q('wle-note').value,
         ...(q('wle-phase') ? { marktphase: q('wle-phase').value } : {}),
         entrySimulation: q('wle-entrysim').value,
         // Ausgang gibt es nur mit Entry - bei No Entry leer speichern
@@ -3514,7 +3514,6 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       return '' +
           '<label class="wl-detail-kurz" style="width:100px">Ergebnis<select class="wle-status">'+statusOptionsHtml(st)+'</select></label>' +
           '<label class="wl-detail-kurz" style="width:100px" title="Unabhaengig vom Ergebnis: hat das Setup zum Zeitpunkt des Signals die eigenen Entry-Kriterien erfuellt (MTF-Konfluenz, Multi-Asset, sauberes Pattern)?">Regelkonform'+auswahlHtml('wle-regelkonform', [['','–'],['ja','Ja'],['nein','Nein'],['klaerung','In Klärung']], s.regelkonform === true ? 'ja' : (s.regelkonform === false ? 'nein' : (s.regelkonformKlaerung ? 'klaerung' : '')))+'</label>' +
-          '<label class="wl-detail-kurz" style="width:56px">Note'+auswahlHtml('wle-note', [['','–']].concat(WL_NOTEN.map(n => [n, n])), s.note)+'</label>' +
           (istFvg ? '' : '<label class="wl-detail-kurz" style="width:90px">Marktphase'+auswahlHtml('wle-phase', [['','–'],['uptrend','Uptrend'],['downtrend','Downtrend'],['ranging','Range']], s.marktphase)+'</label>') +
           (istFvg ? '<label class="wl-detail-kurz" style="width:90px" title="Geplantes Risk:Reward – Minimum 3R, z.B. 4 bei gutem Take-Profit-Ziel">R:R'+'<input type="text" inputmode="decimal" class="wle-rr" value="'+(s.rr != null ? String(s.rr).replace('.', ',') : '')+'" placeholder="z.B. 4"'+(s.rr != null && s.rr < 3 ? ' style="border-color:var(--red)" title="Unter 3R – Mindestregel verletzt"' : '')+'></label>' : '') +
           '<label title="Wie wäre der Einstieg gelaufen? „Limit nicht gefüllt“ umfasst auch: R:R war direkt zu schlecht, deshalb Limit gesetzt, das nie gefüllt wurde.">Entry'+auswahlHtml('wle-entrysim', [['','–'],
@@ -3570,6 +3569,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           (istFvg ? '' : '<label>Divergenz lokal'+auswahlHtml('wle-divlokal', [['','–'],['leicht','Leichte RSI Div.'],['rsi','RSI Div.'],['stark','Starke RSI Div.'],['none','No Div.'],['hidden','RSI Hidden Div.']], s.divLokal)+'</label>') +
           (istFvg ? '' : '<label>Divergenz strukturell'+auswahlHtml('wle-divstruktur', [['','–'],['leicht','Leichte RSI Div.'],['rsi','RSI Div.'],['stark','Starke RSI Div.'],['none','No Div.'],['hidden','RSI Hidden Div.']], s.divStruktur)+'</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label>Pivot-Level'+auswahlHtml('wle-pivot', [['','–'],['exakt','Exakt gleiches Level (auf den Pip genau)'],['perfekt','Perfektes Level'],['nicht_perfekt','Leicht abweichendes Level'],['zu_weit_abweichend','Zu weit abweichendes Level']], s.pivotLevel)+'</label>') +
+          '<label class="wl-detail-kurz" style="width:56px" title="Note DIESES Signals: A = gut genug für einen Trade (Position/Versuch), B = zu dem Zeitpunkt nicht gut genug">Note'+auswahlHtml('wle-notesig', [['','–']].concat(WL_NOTEN.map(n => [n, n])), s.note)+'</label>' +
           (istFvg ? '' : '<label class="wl-detail-kurz" style="width:78px" title="MTF aus Sicht DIESES Signals: wie viele Timeframes waren zu dem Zeitpunkt bestätigt bzw. schon absehbar? (12H + 1D zählen als einer)">MTF'+auswahlHtml('wle-mtfsig', [['','–'],['1','Only 1 TF'],['2','2 TF (Achtung: 12H, 1D)'],['4','2 TF'],['3','3 TF']], s.mtf ? String(s.mtf) : '')+'</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label class="wl-detail-kurz" style="width:70px" title="Pivot-Level über die Timeframes: Signale dieses Trades mit dem GLEICHEN Buchstaben liegen auf demselben Level (z.B. 1D = A, 3D = A, 1W = B). Bei nur einem Signal leer lassen.">Level'+auswahlHtml('wle-levelgruppe', [['','–'],['A','A'],['B','B'],['C','C'],['D','D']], s.levelGruppe)+'</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label>Form'+auswahlHtml('wle-form', s.form === 'bogen_unsauber' ? WL_FORM_OPTIONEN.concat([['bogen_unsauber','Bogen unsauber (alt – bitte neu zuordnen)']]) : WL_FORM_OPTIONEN, s.form)+'</label>') +
