@@ -2448,6 +2448,13 @@ function wlTfMinutenGlobal(tf){
 }
 // Pivot-Level ueber die Timeframes eines Trades: Signale mit gleichem Buchstaben (A/B/C/D)
 // Zielmethode: mehrere auswaehlbar (komma-getrennt gespeichert), als kompaktes Aufklapp-Menue
+// Klick daneben (oder Esc) schliesst offene Zielmethoden-Menues
+document.addEventListener('click', ev => {
+  document.querySelectorAll('details.wl-ziel-dd[open]').forEach(d => { if (!d.contains(ev.target)) d.open = false; });
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') document.querySelectorAll('details.wl-ziel-dd[open]').forEach(d => { d.open = false; });
+});
 function wlZielListe(v){ return String(v || '').split(',').map(x => x.trim()).filter(Boolean); }
 function wlZielMultiHtml(wert){
   const gew = wlZielListe(wert);
