@@ -4358,8 +4358,26 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       });
     }
 
-    // Klick auf eine Zeile klappt die Detailansicht auf/zu
+    // Klick auf eine Zeile klappt die Detailansicht auf/zu.
+    // Signale mit derselben Trade-ID teilen sich EIN Fenster (Colin, 28.11.2026): egal welches
+    // Signal man anklickt, es oeffnet sich immer nur das Fenster unter dem LETZTEN Signal dieses
+    // Trades in der Tabelle - alle anderen Fenster desselben Trades werden geschlossen.
     function wlOeffneDetail(id, detailRow){
+      const zeile = tableWrap.querySelector('tr[data-id="'+id+'"]:not(.wl-edit-row)');
+      const key = zeile && zeile.dataset.trade;
+      if (key) {
+        const zeilen = [...tableWrap.querySelectorAll('tr[data-trade="'+key.replace(/"/g,'\\"')+'"]:not(.wl-edit-row)')].filter(r => r.dataset.id);
+        if (zeilen.length > 1) {
+          const zielId = zeilen[zeilen.length - 1].dataset.id;
+          zeilen.forEach(r => {
+            if (r.dataset.id === zielId) return;
+            const d = tableWrap.querySelector('tr.wl-edit-row[data-id="'+r.dataset.id+'"]');
+            if (d && !d.hidden) { d.hidden = true; if (String(wlOffenId) === String(r.dataset.id)) wlOffenId = null; }
+          });
+          const zielDetail = tableWrap.querySelector('tr.wl-edit-row[data-id="'+zielId+'"]');
+          if (zielDetail) { id = zielId; detailRow = zielDetail; }
+        }
+      }
       detailRow.hidden = !detailRow.hidden;
       wlOffenId = detailRow.hidden ? null : id;
       if (!detailRow.hidden) {
