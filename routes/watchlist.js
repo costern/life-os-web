@@ -114,9 +114,49 @@ async function fngHistorie() {
   } catch (e) { /* alter Stand bleibt */ }
   return fngCache.data;
 }
-async function fngMap() { return new Map(await fngHistorie()); }
+// Gold/Silber: "Gold-Angst" aus dem GVZ (CBOE Gold-Volatilitaetsindex, FRED-Serie GVZCLS, ab 2008).
+// Umgerechnet auf dieselbe 0-100-Skala wie der Crypto-F&G: Rang des GVZ unter den letzten 252
+// Handelstagen -> hoher GVZ (Panik) = niedriger Wert = rot, niedriger GVZ (Ruhe/Gier) = hoch/gruen.
+let gvzCache = { at: 0, map: new Map() };
+async function gvzMap() {
+  try {
+    if (Date.now() - gvzCache.at < 12 * 60 * 60 * 1000 && gvzCache.map.size) return gvzCache.map;
+    const r = await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=GVZCLS');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const zeilen = (await r.text()).trim().split(/\r?\n/).slice(1)
+      .map(z => z.split(',')).filter(z => /^\d{4}-\d{2}-\d{2}$/.test(z[0]) && Number.isFinite(parseFloat(z[1])))
+      .map(z => [z[0], parseFloat(z[1])]);
+    const map = new Map();
+    zeilen.forEach((z, i) => {
+      const fenster = zeilen.slice(Math.max(0, i - 251), i + 1).map(x => x[1]);
+      const rang = fenster.filter(v => v <= z[1]).length / fenster.length;
+      map.set(z[0], { gvz: z[1], fg: Math.round(100 - rang * 100) });
+    });
+    if (map.size) gvzCache = { at: Date.now(), map };
+  } catch (e) { /* alter Stand bleibt */ }
+  return gvzCache.map;
+}
+function gvzAm(map, datum) {
+  if (!map || !map.size) return null;
+  const d = new Date(datum + 'T12:00:00Z');
+  for (let i = 0; i < 7; i++) {               // Wochenende/Feiertag: letzter Handelstag davor
+    const k = new Date(d.getTime() - i * 864e5).toISOString().slice(0, 10);
+    if (map.has(k)) return map.get(k);
+  }
+  return null;
+}
+const istEdelmetall = a => /gold|silber|silver|xau|xag/i.test(String(a || ''));
+async function fngMap() { const m = new Map(await fngHistorie()); m.gold = await gvzMap(); return m; }
 
 function rowOut(r, fng) {
+  const o = rowOutBasis(r, fng);
+  if (istEdelmetall(r.asset) && fng && fng.gold) {
+    const g = gvzAm(fng.gold, r.date instanceof Date ? r.date.toISOString().slice(0, 10) : String(r.date).slice(0, 10));
+    if (g) { o.gvz = g.gvz; if (o.fearGreedManuell == null) o.fearGreed = g.fg; }
+  }
+  return o;
+}
+function rowOutBasis(r, fng) {
   return {
     id: r.id,
     date: r.date instanceof Date ? r.date.toISOString().slice(0, 10) : r.date,
@@ -175,7 +215,8 @@ function rowOut(r, fng) {
     fearGreed: r.fear_greed !== null && r.fear_greed !== undefined ? Number(r.fear_greed)
       : (fng && !istKeinKrypto(r.asset) && fng.has(r.date instanceof Date ? r.date.toISOString().slice(0, 10) : String(r.date).slice(0, 10))
           ? fng.get(r.date instanceof Date ? r.date.toISOString().slice(0, 10) : String(r.date).slice(0, 10)) : null),
-    fearGreedManuell: r.fear_greed === null || r.fear_greed === undefined ? null : Number(r.fear_greed)
+    fearGreedManuell: r.fear_greed === null || r.fear_greed === undefined ? null : Number(r.fear_greed),
+    gvz: null
   };
 }
 

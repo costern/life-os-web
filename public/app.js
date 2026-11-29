@@ -3693,7 +3693,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             (wlFvgDauerText(s) ? '<div title="Erstes Signal → Entry">⏱ '+wlFvgDauerText(s)+'</div>' : '')
           : esc(s.tf||'–'))+'</td>' +
         '<td class="wl-setup-cell">'+wlEventBadgeHtml(s)+(mtfWarnBadge ? ' '+mtfWarnBadge : '')+(setupRest ? ' <span class="muted">'+esc(setupRest)+'</span>' : ((s.eventTyp||mtfWarnBadge) ? '' : '<span class="muted">–</span>'))+'</td>' +
-        (istFvg ? '' : '<td class="muted">'+WL_PHASE_LABEL[s.marktphase || '']+(s.fearGreed != null ? '<div title="Crypto Fear &amp; Greed Index zum Signal">F&amp;G <b style="color:'+(s.fearGreed<=24?'var(--red)':s.fearGreed<=44?'var(--orange)':s.fearGreed<=55?'var(--muted)':'var(--green)')+'">'+s.fearGreed+'</b></div>' : '')+'</td>') +
+        (istFvg ? '' : '<td class="muted">'+WL_PHASE_LABEL[s.marktphase || '']+(s.fearGreed != null ? '<div title="'+(s.gvz != null ? 'Gold-Angst aus dem GVZ (Gold-Volatilitätsindex) = '+s.gvz+' – Rang der letzten 12 Monate, 0 = extreme Angst (rot), 100 = Ruhe/Gier' : 'Crypto Fear &amp; Greed Index zum Signal')+'">'+(s.gvz != null ? 'Gold-F&amp;G' : 'F&amp;G')+' <b style="color:'+(s.fearGreed<=24?'var(--red)':s.fearGreed<=44?'var(--orange)':s.fearGreed<=55?'var(--muted)':'var(--green)')+'">'+s.fearGreed+'</b></div>' : '')+'</td>') +
         (istFvg ? '' : '<td class="muted">'+
           ([s.pattern ? WL_PATTERN_LABEL[s.pattern] : '', s.candles ? WL_CANDLE_LABEL[s.candles] : '', s.pivotLevel ? WL_PIVOT_KURZ[s.pivotLevel] : '']
             .filter(Boolean).join(' · ') || '–') +
