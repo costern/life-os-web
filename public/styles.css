@@ -1036,3 +1036,16 @@ a { color:var(--accent); }
 .wl-trade-gesamt-gruppe .tl-shots-wrap { margin-bottom:0; }
 .wl-trade-gesamt-footer-row { margin-top:2px; }
 .wl-trade-gesamt-footer-row .wl-signal-felder-toggle { padding:2px 8px; font-size:11.5px; }
+
+/* Bildergalerie (Bottom Events): alle Screenshots filterbar im Raster */
+.wl-galerie { margin-top:12px; }
+.wl-gal-filter { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+.wl-gal-filter select { font-size:12.5px; padding:4px 6px; }
+.wl-gal-chips { display:inline-flex; flex-wrap:wrap; gap:4px; }
+.wl-gal-chips button { font:inherit; font-size:12px; padding:3px 9px; border-radius:99px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+.wl-gal-chips button.aktiv { background:var(--accent); border-color:var(--accent); color:#fff; }
+.wl-gal-raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:8px; }
+.wl-gal-karte { margin:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--card); }
+.wl-gal-karte img { display:block; width:100%; height:auto; cursor:zoom-in; }
+.wl-gal-karte figcaption { padding:5px 8px; font-size:12px; cursor:pointer; display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+.wl-gal-karte figcaption:hover { background:var(--hover-bg); }

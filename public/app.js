@@ -3000,6 +3000,62 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
   let wlSpaltenFilter = {};
   // 'tabelle' | 'auswertung' - Umschalter neben "Nur regelkonforme zaehlen"
   let wlAnsicht = 'tabelle';
+  // ---- Bildergalerie (Colin, 29.11.2026): alle Screenshots der Strategie als Raster,
+  // filterbar nach Timeframe, Ergebnis, Note, Event-Typ und Asset. Respektiert zusaetzlich
+  // die normalen Filter der Seite (Asset-Filter, Spaltenfilter, "nur regelkonforme").
+  let wlGalFilter = { tf: '', status: '', note: '', event: '', asset: '' };
+  let wlGalBilder = null;
+  async function wlGalerieZeichnen(signale){
+    const box = document.getElementById('wlGalerie'+SFX);
+    if (!box) return;
+    if (!wlGalBilder) {
+      try { wlGalBilder = await api('/watchlist/galerie/bilder?strategie='+encodeURIComponent(STRATEGIE)); }
+      catch(e) { box.innerHTML = '<div class="muted">Bilder konnten nicht geladen werden.</div>'; return; }
+    }
+    const sigMap = new Map(signale.map(s => [String(s.id), s]));
+    const tfNorm = t => String(t || '').trim().toUpperCase();
+    const alle = wlGalBilder.filter(b => sigMap.has(String(b.signalId))).map(b => ({ ...b, s: sigMap.get(String(b.signalId)) }));
+    const uniq = f => [...new Set(alle.map(x => f(x.s)).filter(Boolean))];
+    const tfs = uniq(s => tfNorm(s.tf)).sort((a,b) => wlTfMinutenGlobal(a) - wlTfMinutenGlobal(b));
+    const assets = uniq(s => s.asset).sort((a,b) => a.localeCompare(b));
+    const f = wlGalFilter;
+    const treffer = alle.filter(x =>
+      (!f.tf || tfNorm(x.s.tf) === f.tf) && (!f.status || wlStatus(x.s) === f.status) &&
+      (!f.note || (x.s.note || '') === f.note) && (!f.event || (x.s.eventTyp || '') === f.event) &&
+      (!f.asset || x.s.asset === f.asset));
+    const sel = (key, opts, alle_) => '<select data-gal="'+key+'"><option value="">'+alle_+'</option>' +
+      opts.map(([v,l]) => '<option value="'+esc(v)+'"'+(f[key]===v?' selected':'')+'>'+esc(l)+'</option>').join('') + '</select>';
+    const tfChips = '<span class="wl-gal-chips">' + ['', ...tfs].map(t =>
+      '<button type="button" data-galtf="'+esc(t)+'" class="'+(f.tf===t?'aktiv':'')+'">'+(t ? esc(t) : 'Alle TF')+'</button>').join('') + '</span>';
+    const karten = treffer.map(x => {
+      const st = wlStatus(x.s), src = '/api/watchlist/'+x.signalId+'/screenshots/'+x.id+'/image';
+      return '<figure class="wl-gal-karte">' +
+        '<img src="'+src+'" loading="lazy" alt="'+esc(x.s.asset)+' '+esc(x.s.tf||'')+'">' +
+        '<figcaption data-galsig="'+x.signalId+'" title="Zum Signal in der Tabelle springen">' +
+          '<b>'+esc(x.s.asset)+'</b> · '+esc(x.s.tf || '–')+' · '+new Date(x.s.date+'T00:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'}) +
+          ' <span class="badge" style="background:transparent;border:1.5px solid '+WL_FARBEN[st]+';color:'+WL_FARBEN[st]+'">'+WL_LABEL[st]+'</span>' +
+          (x.s.note ? ' <span class="wl-note" style="border-color:'+WL_NOTE_FARBEN[x.s.note]+';color:'+WL_NOTE_FARBEN[x.s.note]+'">'+esc(x.s.note)+'</span>' : '') +
+          (x.s.tradeId ? ' <span class="muted">#'+esc(String(x.s.tradeId).trim())+'</span>' : '') +
+        '</figcaption></figure>';
+    }).join('');
+    box.innerHTML =
+      '<div class="wl-gal-filter">' + tfChips +
+        sel('status', Object.keys(WL_LABEL).filter(k => k).map(k => [k, WL_LABEL[k]]), 'Alle Ergebnisse') +
+        sel('note', ['A++','A+','A','B'].map(n => [n,n]), 'Alle Noten') +
+        sel('event', Object.entries(WL_EVENT_LABEL), 'Alle Event-Typen') +
+        sel('asset', assets.map(a => [a,a]), 'Alle Assets') +
+        '<span class="muted">'+treffer.length+' von '+alle.length+' Bildern</span>' +
+      '</div>' +
+      (treffer.length ? '<div class="wl-gal-raster">'+karten+'</div>' : '<div class="muted" style="padding:10px">Keine Bilder für diese Filter.</div>');
+    box.querySelectorAll('[data-galtf]').forEach(b => b.addEventListener('click', () => { wlGalFilter.tf = b.dataset.galtf; wlGalerieZeichnen(signale); }));
+    box.querySelectorAll('select[data-gal]').forEach(se => se.addEventListener('change', () => { wlGalFilter[se.dataset.gal] = se.value; wlGalerieZeichnen(signale); }));
+    box.querySelectorAll('.wl-gal-karte img').forEach(img => img.addEventListener('click', () => tlZeigeLightbox(img.src, box)));
+    box.querySelectorAll('figcaption[data-galsig]').forEach(fc => fc.addEventListener('click', () => {
+      wlOffenId = fc.dataset.galsig; wlAnsicht = 'tabelle'; render();
+      const z = document.querySelector('tr[data-id="'+fc.dataset.galsig+'"]:not(.wl-edit-row)');
+      if (z) z.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }));
+  }
   let wlSprungText = '';
   function wlSpaltenPasst(s){
     const f = wlSpaltenFilter;
@@ -3850,10 +3906,12 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         '<span class="wl-ansicht-switch" style="margin-left:14px">' +
           '<button type="button" data-ansicht="tabelle" class="'+(wlAnsicht==='tabelle'?'aktiv':'')+'">Tabelle</button>' +
           '<button type="button" data-ansicht="auswertung" class="'+(wlAnsicht==='auswertung'?'aktiv':'')+'">Auswertung</button>' +
+          '<button type="button" data-ansicht="galerie" class="'+(wlAnsicht==='galerie'?'aktiv':'')+'">🖼 Galerie</button>' +
         '</span>' +
       '</div>' +
       (wlAnsicht === 'auswertung' ? '<div id="wlAuswertung'+SFX+'">'+wlAuswertungHtml(signaleGefiltert)+'</div>' : '') +
-      '<div class="wl-table-wrap"'+(wlAnsicht === 'auswertung' ? ' style="display:none"' : '')+'>' +
+      (wlAnsicht === 'galerie' ? '<div id="wlGalerie'+SFX+'" class="wl-galerie"><div class="muted">Bilder werden geladen …</div></div>' : '') +
+      '<div class="wl-table-wrap"'+(wlAnsicht !== 'tabelle' ? ' style="display:none"' : '')+'>' +
         '<table class="wl-table">' +
           '<thead><tr>' +
             '<th title="Komplett analysiert"></th>' +
@@ -4026,7 +4084,8 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
     });
     const alleLoeschen = document.getElementById('wlFilterAlleLoeschen'+SFX);
     if (alleLoeschen) alleLoeschen.addEventListener('click', () => { wlAssetFilter = ''; wlSpaltenFilter = {}; render(); });
-    el.querySelectorAll('.wl-ansicht-switch button').forEach(b => b.addEventListener('click', () => { wlAnsicht = b.dataset.ansicht; render(); }));
+    el.querySelectorAll('.wl-ansicht-switch button').forEach(b => b.addEventListener('click', () => { if (b.dataset.ansicht === 'galerie') wlGalBilder = null; wlAnsicht = b.dataset.ansicht; render(); }));
+    if (wlAnsicht === 'galerie') wlGalerieZeichnen(signaleGefiltert);
     const nurRegelkonformBox = document.getElementById('wlNurRegelkonform'+SFX);
     if (nurRegelkonformBox) nurRegelkonformBox.addEventListener('change', () => { wlNurRegelkonform = nurRegelkonformBox.checked; render(); });
 

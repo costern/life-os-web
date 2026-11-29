@@ -383,6 +383,17 @@ router.patch('/:id', async (req, res) => {
 // in der DB (Render hat kein persistentes Dateisystem).
 const ERLAUBTE_BILDTYPEN = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
+// Bildergalerie: alle Screenshots einer Strategie auf einmal (nur IDs - die Bilder selbst
+// laedt der Browser einzeln und lazy ueber /:id/screenshots/:sid/image).
+router.get('/galerie/bilder', async (req, res) => {
+  const strategie = String(req.query.strategie || 'double_bottom');
+  const { rows } = await pool.query(
+    `SELECT sc.id, sc.signal_id FROM watchlist_screenshots sc JOIN watchlist_signals s ON s.id = sc.signal_id
+      WHERE sc.deleted_at IS NULL AND s.deleted_at IS NULL AND s.strategie = $1
+      ORDER BY s.date DESC, sc.signal_id, sc.sort_order ASC NULLS LAST, sc.uploaded_at ASC, sc.id ASC`, [strategie]);
+  res.json(rows.map(r => ({ id: r.id, signalId: r.signal_id })));
+});
+
 router.get('/:id/screenshots', async (req, res) => {
   const id = +req.params.id;
   const { rows } = await pool.query(
