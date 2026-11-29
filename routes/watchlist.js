@@ -97,6 +97,8 @@ function mtfOrNull(v) {
 // optionale Linie ueber dem Bitcoin-Chart UND zum automatischen Eintragen des Index-Werts je
 // Signal (Wert des Signal-Tages) genutzt. 6h gecacht; bei Fehlern wird der letzte bekannte
 // Stand (oder leer) verwendet.
+// Gold, Silber, Aktien/Indizes: der Crypto-Fear-&-Greed-Index passt dort nicht -> kein Auto-Wert
+function istKeinKrypto(asset){ return /gold|silber|silver|xau|xag|platin|s&p|spx|nasdaq|ndx|dax|dow|oil|öl/i.test(String(asset || '')); }
 let fngCache = { at: 0, data: [] };
 async function fngHistorie() {
   try {
@@ -171,7 +173,7 @@ function rowOut(r, fng) {
     // Wirksamer Wert: von Hand eingetragener Wert (Ueberschreiben) sonst automatisch der Index-Wert
     // des Signal-Tages. fearGreedManuell = nur der handschriftliche Wert (fuer das Eingabefeld).
     fearGreed: r.fear_greed !== null && r.fear_greed !== undefined ? Number(r.fear_greed)
-      : (fng && fng.has(r.date instanceof Date ? r.date.toISOString().slice(0, 10) : String(r.date).slice(0, 10))
+      : (fng && !istKeinKrypto(r.asset) && fng.has(r.date instanceof Date ? r.date.toISOString().slice(0, 10) : String(r.date).slice(0, 10))
           ? fng.get(r.date instanceof Date ? r.date.toISOString().slice(0, 10) : String(r.date).slice(0, 10)) : null),
     fearGreedManuell: r.fear_greed === null || r.fear_greed === undefined ? null : Number(r.fear_greed)
   };
