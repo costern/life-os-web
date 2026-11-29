@@ -2485,15 +2485,18 @@ function wlLevelInfo(sg){
 }
 
 // Tages-Close in deutscher Zeit: 00:00 UTC = 01:00 im Winter (MEZ) bzw. 02:00 im Sommer (MESZ)
-function wlTagesClose(dateIso){
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(dateIso || '')) ? new Date(dateIso + 'T00:00:00Z') : new Date();
-  return d.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+function wlTagesClose(dateIso, asset){
+  // Gold/Silber (Futures/Spot, nicht 24/7): Tageskerze schliesst ca. 23:00 deutsche Zeit (17:00 New York)
+  if (/gold|silber|silver|xau|xag/i.test(String(asset || ''))) return '23:00';
+  // Krypto: 00:00 UTC = 01:00 Winter / 02:00 Sommer. Ohne Datum: heutiger Tag (NICHT die aktuelle Uhrzeit)
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(String(dateIso || '')) ? dateIso : new Date().toISOString().slice(0, 10);
+  return new Date(iso + 'T00:00:00Z').toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
 }
 // Fruehsignal-Auswertung: ERSTES Signal des Trades hat MTF >= 2 (hoeherer TF beim ersten Signal schon erwartet). 12H und 1D zaehlen als
 // EIN Timeframe. Nur ein TF eingetragen -> hoeherer TF kam nie; mehrere TFs nacheinander ->
 // kam spaeter; alle gleichzeitig -> kein Fruehsignal.
 function wlFruehArt(sg){
-  const zeit = x => new Date(x.date+'T'+(x.uhrzeit || wlTagesClose(x.date))+':00').getTime();
+  const zeit = x => new Date(x.date+'T'+(x.uhrzeit || wlTagesClose(x.date, x.asset))+':00').getTime();
   const erstes = sg.filter(x => x.date).slice().sort((a,b) => zeit(a) - zeit(b) || wlTfMinutenGlobal(a.tf) - wlTfMinutenGlobal(b.tf))[0];
   if (!erstes || ![2,3,4].includes(+erstes.mtf)) return '';
   const gruppe = tf => { const m = wlTfMinutenGlobal(tf); return m === 720 ? 1440 : m; };
@@ -2504,7 +2507,7 @@ function wlFruehArt(sg){
 }
 function wlTimingInfo(sigs){
   const mitZeit = sigs.filter(s => s.date).map(s => ({
-    t: new Date(s.date+'T'+(s.uhrzeit || wlTagesClose(s.date))+':00').getTime(), tf: wlTfMinutenGlobal(s.tf),
+    t: new Date(s.date+'T'+(s.uhrzeit || wlTagesClose(s.date, s.asset))+':00').getTime(), tf: wlTfMinutenGlobal(s.tf),
     mehrTf: /[+,\/&]|\bund\b/i.test(String(s.tf || ''))
   })).sort((a,b) => a.t - b.t);
   if (!mitZeit.length) return null;
@@ -3135,7 +3138,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       const t = new Date(s.date+'T00:00:00').getTime();
       return t >= minT - CLUSTER_GRENZE && t <= maxT + CLUSTER_GRENZE &&
         (chartModus !== 'indices' || istIndexRelevantesAsset(s.asset));
-    }).slice().sort((a,b) => a.date.localeCompare(b.date) || (a.uhrzeit||wlTagesClose(a.date)).localeCompare(b.uhrzeit||wlTagesClose(b.date)));
+    }).slice().sort((a,b) => a.date.localeCompare(b.date) || (a.uhrzeit||wlTagesClose(a.date, a.asset)).localeCompare(b.uhrzeit||wlTagesClose(b.date, b.asset)));
 
     const ICON = 22, MAXSPUREN = 5;
     const spurBelegt = [];
@@ -3358,7 +3361,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
     const tabelleSortiert = tabelleBasis.slice().sort((a,b) => {
       let cmp;
       if (sortSpalte === 'asset') cmp = a.asset.localeCompare(b.asset) || a.date.localeCompare(b.date);
-      else cmp = a.date.localeCompare(b.date) || (a.uhrzeit||wlTagesClose(a.date)).localeCompare(b.uhrzeit||wlTagesClose(b.date));
+      else cmp = a.date.localeCompare(b.date) || (a.uhrzeit||wlTagesClose(a.date, a.asset)).localeCompare(b.uhrzeit||wlTagesClose(b.date, b.asset));
       return sortRichtung === 'asc' ? cmp : -cmp;
     });
     wlFarbenVergeben(tabelleSortiert);
@@ -3825,7 +3828,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       '<form class="addbar" id="wlAddForm'+SFX+'" autocomplete="off" style="margin-top:16px">' +
         '<div class="addrow">' +
           '<input type="text" id="wlNewDate'+SFX+'" placeholder="TT.MM.JJJJ" required style="max-width:120px">' +
-          '<input type="time" id="wlNewZeit'+SFX+'" value="'+wlTagesClose()+'" data-standard="'+wlTagesClose()+'" title="Kerzen-Close – unverändert = Tageschart-Close (wird automatisch 01:00 Winter / 02:00 Sommer je nach Datum)">' +
+          '<input type="time" id="wlNewZeit'+SFX+'" value="'+wlTagesClose()+'" data-standard="'+wlTagesClose()+'" title="Kerzen-Close – unverändert = Tageschart-Close (passt sich an Datum und Asset an: Krypto 01:00 Winter / 02:00 Sommer, Gold/Silber 23:00 je nach Datum)">' +
           '<input type="text" id="wlNewAsset'+SFX+'" placeholder="Asset (z.B. BTC)" maxlength="20" required style="max-width:110px">' +
           (istFvg
             ? '<select id="wlNewTf'+SFX+'" style="max-width:90px"><option value="">TF</option>'+WL_FVG_TFS.map(t => '<option>'+t+'</option>').join('')+'</select>'
@@ -4032,6 +4035,17 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
     const addMsg = document.getElementById('wlAddMsg'+SFX);
     const wlNewDateInput = document.getElementById('wlNewDate'+SFX);
     schlausDatumsfeld(wlNewDateInput);
+    // Standard-Uhrzeit folgt Datum + Asset, solange Colin sie nicht selbst geaendert hat
+    (() => {
+      const z = document.getElementById('wlNewZeit'+SFX), as = document.getElementById('wlNewAsset'+SFX);
+      if (!z) return;
+      const neu = () => {
+        if (z.value && z.value !== z.dataset.standard) return;
+        const iso = schlauesDatumZuIso(parseSchlauesDatum(wlNewDateInput.value || '')) || '';
+        z.value = z.dataset.standard = wlTagesClose(iso, as ? as.value : '');
+      };
+      ['input','change','blur'].forEach(e => { wlNewDateInput.addEventListener(e, neu); if (as) as.addEventListener(e, neu); });
+    })();
     addForm.addEventListener('submit', async ev => {
       ev.preventDefault();
       const date = schlauesDatumZuIso(parseSchlauesDatum(wlNewDateInput.value));
@@ -4210,7 +4224,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       });
       const tage = [...tageMap.keys()].sort();
       tage.forEach(d => tageMap.get(d).sort((a,b) =>
-        wlTfMinuten(a.tf) - wlTfMinuten(b.tf) || (a.uhrzeit||wlTagesClose(a.date)).localeCompare(b.uhrzeit||wlTagesClose(b.date))));
+        wlTfMinuten(a.tf) - wlTfMinuten(b.tf) || (a.uhrzeit||wlTagesClose(a.date, a.asset)).localeCompare(b.uhrzeit||wlTagesClose(b.date, b.asset))));
 
       // Gemeinsames Details-Feld fuer den GESAMTEN Trade (alle Signale mit dieser
       // Trade-ID) statt eines eigenen Feldes pro Signal - Colin will den Trade einmal
@@ -4218,7 +4232,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       // frueheste) bereits vorhandene Text unter den zugehoerigen Signalen, falls schon
       // etwas eingetragen war (z.B. von vor der Umstellung).
       const chronologisch = verwandte.slice().sort((a,b) =>
-        a.date.localeCompare(b.date) || (a.uhrzeit||wlTagesClose(a.date)).localeCompare(b.uhrzeit||wlTagesClose(b.date)));
+        a.date.localeCompare(b.date) || (a.uhrzeit||wlTagesClose(a.date, a.asset)).localeCompare(b.uhrzeit||wlTagesClose(b.date, b.asset)));
       const gemeinsamerText = (chronologisch.find(s => (s.details||'').trim()) || {}).details || '';
       // News, genau wie Details: ein geteiltes Feld fuer den gesamten Trade, vorbelegt mit
       // dem ersten bereits vorhandenen Text. Anders als Details aber nur eingeblendet,
