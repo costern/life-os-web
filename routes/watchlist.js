@@ -191,6 +191,7 @@ function rowOutBasis(r, fng) {
     regelkonformGrund: r.regelkonform_grund,
     regelkonformKlaerung: !!r.regelkonform_klaerung,
     levelGebrochenGehalten: !!r.level_gebrochen_gehalten,
+    levelBruch: r.level_bruch || null,
     nurBestaetigung: !!r.nur_bestaetigung,
     strategie: r.strategie,
     bodenTyp: r.boden_typ,
@@ -319,7 +320,7 @@ router.patch('/:id', async (req, res) => {
                             ['spotKaufPreis','spot_kauf_preis'],
                             ['fearGreed','fear_greed'],
                             ['signalRolle','signal_rolle'],['fruehEntryMoeglich','frueh_entry_moeglich'],['fruehEntryErgebnis','frueh_entry_ergebnis'],
-                            ['zielText','ziel_text'],['fvgSignale','fvg_signale'],['entryZeit','entry_zeit'],['exitZeit','exit_zeit'],['slTf','sl_tf'],['vektorTfs','vektor_tfs'],['rr','rr'],['boden1h','boden_1h'],['levelGruppe','level_gruppe']]) {
+                            ['zielText','ziel_text'],['fvgSignale','fvg_signale'],['entryZeit','entry_zeit'],['exitZeit','exit_zeit'],['slTf','sl_tf'],['vektorTfs','vektor_tfs'],['rr','rr'],['boden1h','boden_1h'],['levelGruppe','level_gruppe'],['levelBruch','level_bruch']]) {
     if (b[key] === undefined) continue;
     let wert = b[key];
     if (key === 'status') wert = STATI.has(wert) ? wert : null;
@@ -339,6 +340,7 @@ router.patch('/:id', async (req, res) => {
     else if (key === 'regelkonform' || key === 'mtfGleichesLevel' || key === 'limitMoeglich' || key === 'fruehEntryMoeglich') wert = regelkonformOrNull(wert);
     else if (key === 'zielText') wert = String(wert || '').trim().slice(0, 300) || null;
     else if (key === 'levelGruppe') wert = ['A','B','C','D'].includes(wert) ? wert : null;
+    else if (key === 'levelBruch') wert = ['minimal','deutlich'].includes(wert) ? wert : null;
     else if (key === 'boden1h') wert = (wert === 'ja' || wert === 'nein') ? wert : null;
     else if (key === 'entryZeit' || key === 'exitZeit') {
       // datetime-local liefert "YYYY-MM-DDTHH:MM" - je nach Browser auch mit Sekunden oder Leerzeichen

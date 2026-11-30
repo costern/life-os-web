@@ -2574,7 +2574,7 @@ function wlAuswertungHtml(signale){
       form: erstes(t,'form'), boden: erstes(t,'bodenTyp'),
       doppeltDiv: sg.some(s => wlDoppelteDivergenz(s)),
       nichtRegel: sg.every(s => s.regelkonform === false),
-      nurBest: sg.some(s => s.nurBestaetigung), gebrochen: sg.some(s => s.levelGebrochenGehalten),
+      nurBest: sg.some(s => s.nurBestaetigung), gebrochen: sg.some(s => s.levelGebrochenGehalten), bruchMin: sg.some(s => s.levelBruch === 'minimal'), bruchDeutl: sg.some(s => s.levelBruch === 'deutlich'),
       spot: sg.some(s => s.guterSpotKauf), analysiert: sg.every(s => s.analysiert),
       frueh: sg.some(s => s.fruehEntryMoeglich === true), fruehErg: erstes(t,'fruehEntryErgebnis'),
       timing: wlTimingInfo(sg), entry: erstes(t,'entrySimulation'), kurs: erstes(t,'kursverlauf'), ziel: [...new Set(sg.flatMap(x => wlZielListe(x.zielmethode)))],
@@ -2651,7 +2651,7 @@ function wlAuswertungHtml(signale){
     nachDef('Doppelte Divergenz', 'lokal + strukturell', [['Doppelte Divergenz', t => t.doppeltDiv], ['ohne', t => !t.doppeltDiv]]),
     nachWert('Form', '', t => t.form, k => WL_FORM_LABEL[k]),
     nachWert('Boden-Typ', '', t => t.boden, k => WL_BODENTYP_LABEL[k]),
-    nachDef('Regel-Status', '', [['regelkonform / nicht bewertet', t => !t.nichtRegel], ['nicht regelkonform', t => t.nichtRegel], ['nur Bestätigung', t => t.nurBest], ['Level gebrochen, aber gehalten', t => t.gebrochen], ['💰 guter Spot-Kauf', t => t.spot]]),
+    nachDef('Regel-Status', '', [['regelkonform / nicht bewertet', t => !t.nichtRegel], ['nicht regelkonform', t => t.nichtRegel], ['nur Bestätigung', t => t.nurBest], ['Level gebrochen, aber gehalten', t => t.gebrochen], ['… minimal gebrochen', t => t.bruchMin], ['… deutlich gebrochen', t => t.bruchDeutl], ['💰 guter Spot-Kauf', t => t.spot]]),
     nachWert('Entry', 'wie wäre der Einstieg gelaufen', t => t.entry, k => WL_ENTRY_LABEL[k] || k),
     nachWert('Kursverlauf', 'was der Kurs nach dem Signal gemacht hat', t => t.kurs, k => WL_KURS_LABEL[k] || k),
     nachWert('Zielmethode', 'mehrere pro Trade möglich – ein Trade zählt bei jeder seiner Zielmethoden', t => t.ziel, k => WL_ZIEL_LABEL[k] || k),
@@ -3377,9 +3377,10 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
     const trades = new Map();
     signaleGefiltert.slice().sort((a,b) => a.date.localeCompare(b.date)).forEach(s => {
       const k = wlTradeKey(s);
-      if (!trades.has(k)) trades.set(k, { status: '', levelGebrochenGehalten: false });
+      if (!trades.has(k)) trades.set(k, { status: '', levelGebrochenGehalten: false, bruch: '' });
       if (s.status) trades.get(k).status = s.status;
       if (s.levelGebrochenGehalten) trades.get(k).levelGebrochenGehalten = true;
+      if (s.levelBruch === 'deutlich' || (s.levelBruch === 'minimal' && trades.get(k).bruch !== 'deutlich')) trades.get(k).bruch = s.levelBruch;
     });
     const tradeStati = [...trades.values()].map(t => t.status);
     const anzTrades = trades.size;
@@ -3392,6 +3393,8 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
     // 3D-Kerzen unter dem Level) am Ende doch noch - relevant, um einzuschaetzen, wie
     // "hart" die eigene Regel "Level muss exakt halten" wirklich sein sollte.
     const anzLevelGebrochenGehalten = [...trades.values()].filter(t => t.levelGebrochenGehalten).length;
+    const anzBruchMin = [...trades.values()].filter(t => t.bruch === 'minimal').length;
+    const anzBruchDeutl = [...trades.values()].filter(t => t.bruch === 'deutlich').length;
     // Signale, die zwar kein regelkonformes MTF-Setup waren, aber als guter Spot-
     // Einkaufspreis markiert wurden - fuer die spaetere Auswertung, wie oft sich das
     // im Nachhinein gelohnt haette (Colins Wunsch).
@@ -3477,7 +3480,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         // "Level gebrochen/gehalten" und "Guter Spot-Kauf" (inkl. Preis) gibt es auf der
         // 50er-EMA-Retest-Seite nicht mehr (Colins Wunsch) - gleiches Omit-Pattern wie oben
         // bei Event/Pivot-Level/Form/Boden-Typ.
-        ...(scope.querySelector('.wle-levelgebrochen') ? { levelGebrochenGehalten: scope.querySelector('.wle-levelgebrochen').checked } : {}),
+        ...(scope.querySelector('.wle-levelbruch') ? (v => ({ levelGebrochenGehalten: v !== '', levelBruch: (v === 'minimal' || v === 'deutlich') ? v : null }))(scope.querySelector('.wle-levelbruch').value) : {}),
         ...(scope.querySelector('.wle-nurbestaetigung') ? { nurBestaetigung: scope.querySelector('.wle-nurbestaetigung').checked } : {}),
         ...(scope.querySelector('.wle-gutspotkauf') ? { guterSpotKauf: scope.querySelector('.wle-gutspotkauf').checked } : {}),
         ...(scope.querySelector('.wle-spotkaufpreis') ? { spotKaufPreis: scope.querySelector('.wle-spotkaufpreis').value.trim() || null } : {})
@@ -3645,7 +3648,8 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         // (Colins Feedback: "warum ist da so ein riesiges freies graues Feld").
         '<div class="wl-detail-checks">' +
           (istFvg ? '' : '<label class="wl-check"><input type="checkbox" class="wle-multiasset"'+(s.multiAsset?' checked':'')+'> Multi-Asset (mehrere Assets gleichzeitig)</label>') +
-          ((istEma50Retest || istFvg) ? '' : '<label class="wl-check" title="z.B. mehrere 3D-Kerzen unter dem Pivot-Level, am Ende aber doch gehalten - Details bitte im Notiz-/Details-Feld"><input type="checkbox" class="wle-levelgebrochen"'+(s.levelGebrochenGehalten?' checked':'')+'> Level zwischenzeitlich gebrochen, aber gehalten</label>') +
+          ((istEma50Retest || istFvg) ? '' : (() => { const v = (s.levelBruch || (s.levelGebrochenGehalten ? 'offen' : '')); const o = (w,t) => '<option value="'+w+'"'+(v===w?' selected':'')+'>'+t+'</option>';
+            return '<label class="wl-check" title="Minimal = Kerzen-Close nur knapp unter dem Pivot-Level (Docht-artig, sofort zurück). Deutlich = Close klar unter dem Level (z.B. mehrere Kerzen oder großer Body darunter), am Ende aber doch gehalten.">Level zwischenzeitlich gebrochen, aber gehalten: <select class="wle-levelbruch">'+o('','nein')+(v==='offen'?o('offen','ja (Stärke offen)'):'')+o('minimal','minimal gebrochen')+o('deutlich','deutlich gebrochen')+'</select></label>'; })()) +
           (istFvg ? '' : '<label class="wl-check" title="Kein eigenstaendiges, regelkonformes Setup (z.B. kein eindeutiges Pivot-Level, choppy Candles, Pattern zu kurz - keine/nur eine Kerze zwischen den Tiefpunkten) - bestaetigt nur eine groessere Bewegung. Ergebnis trotzdem eintragen, als haette man nach Standardregeln gehandelt, damit sichtbar bleibt, ob es funktioniert haette."><input type="checkbox" class="wle-nurbestaetigung"'+(s.nurBestaetigung?' checked':'')+'> Nur bestätigendes Signal (kein eigenständiges Setup)</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label class="wl-check" title="Kein valides/regelkonformes MTF-Setup (z.B. nur ein einzelnes 1W/2W-Signal ohne Bestaetigung), war im Nachhinein aber trotzdem ein guter Spot-Einkaufspreis - unabhaengig davon, ob es am Ende der absolute Boden war."><input type="checkbox" class="wle-gutspotkauf"'+(s.guterSpotKauf?' checked':'')+'> 💰 Guter Spot-Einkaufspreis</label>') +
         '</div>' +
@@ -3840,7 +3844,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         '<div class="stat"><div class="v pnl-orange">'+anzBeLoss+'</div><div class="l">BE Loss</div></div>' +
         '<div class="stat"><div class="v pnl-neg">'+anzLose+'</div><div class="l">Lose</div></div>' +
         '<div class="stat"><div class="v" style="color:var(--accent)">'+anzNoEntry+'</div><div class="l">No Entry</div></div>' +
-        ((istEma50Retest || istFvg) ? '' : '<div class="stat"><div class="v" style="color:var(--accent)">'+anzLevelGebrochenGehalten+'</div><div class="l">Level gebrochen, aber gehalten</div></div>') +
+        ((istEma50Retest || istFvg) ? '' : '<div class="stat"><div class="v" style="color:var(--accent)">'+anzLevelGebrochenGehalten+'</div><div class="l">Level gebrochen, aber gehalten<br><span style="opacity:.7">'+anzBruchMin+' minimal · '+anzBruchDeutl+' deutlich</span></div></div>') +
         ((istEma50Retest || istFvg) ? '' : '<div class="stat"><div class="v" style="color:var(--green)">'+anzGuterSpotKauf+'</div><div class="l">💰 Guter Spot-Kauf</div></div>') +
         '<div class="stat"><div class="v" style="color:var(--purple)">'+anzTripleBottom+'</div><div class="l">🔱 Triple Bottom</div></div>' +
         '<div class="stat"><div class="v" style="color:var(--accent)">'+anzQuadBottom+'</div><div class="l">4️⃣ Quadruple Bottom</div></div>' +

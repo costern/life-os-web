@@ -492,3 +492,7 @@ ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS boden_1h TEXT;
 
 -- level_gruppe: pro Signal A/B/C/D - Signale eines Trades mit gleichem Buchstaben liegen auf demselben Pivot-Level (ersetzt mtf_gleiches_level)
 ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS level_gruppe TEXT;
+
+-- level_bruch: Staerke des zwischenzeitlichen Level-Bruchs ('minimal' = Close nur knapp unter dem
+-- Pivot, 'deutlich' = Close klar darunter). NULL bei level_gebrochen_gehalten=true = Staerke offen.
+ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS level_bruch TEXT;
