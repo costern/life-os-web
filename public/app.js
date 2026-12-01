@@ -2544,6 +2544,11 @@ const WL_KURS_LABEL = { direkt_target:'Direkt zum Target', unter_entry_ueber_piv
   stop_target_gleiche_kerze:'Stop und Target in derselben Kerze', sonstiger_verlauf:'Sonstiger Verlauf' };
 const WL_ZIEL_LABEL = { measured_move:'Measured Move / Bodenhöhe', ema50:'Daily 50 EMA', doji_level:'Doji-/Kerzenlevel',
   horizontaler_widerstand:'Horizontaler Widerstand', rr_3r:'3R', manuelles_ziel:'Manuelles Ziel', kein_ziel:'Kein sinnvolles Ziel' };
+// Starter-Verlust (Colin, 01.12.2026): Trade hatte eine Starter-Position (~0,2 %), wurde aber nie
+// per Main-Entry vergroessert und endete als Lose -> zaehlt NICHT als normaler Verlust in der Quote.
+function wlIstStarterVerlust(sigs, status){
+  return status === 'lose' && sigs.some(x => x.signalRolle === 'starter') && !sigs.some(x => x.signalRolle === 'entry');
+}
 function wlAuswertungHtml(signale){
   const rangNote = { 'A++':5, 'A+':4, 'A':3, 'B':2, 'C':1 };
   const rangEvent = { quadruple:4, triple:3, double:2, single:1 };
@@ -2557,6 +2562,8 @@ function wlAuswertungHtml(signale){
     if (s.status) t.status = s.status;
     if (s.tf) t.tfs.add(String(s.tf).toUpperCase());
   });
+  map.forEach(t => { if (wlIstStarterVerlust(t.sigs, t.status)) t.status = 'starter_lose'; });
+  const anzStarterVerlustAw = [...map.values()].filter(t => t.status === 'starter_lose').length;
   const erstes = (t, f) => { const x = t.sigs.find(s => s[f]); return x ? x[f] : ''; };
   const trades = [...map.values()].map(t => {
     const sg = t.sigs;
@@ -2759,7 +2766,7 @@ function wlAuswertungHtml(signale){
 
   return '<div class="wl-ausw">' +
     '<div class="muted" style="margin-bottom:10px">Zählt Trades (gleiche Trade-ID = ein Trade) und folgt den Spaltenfiltern oben. <b>Quote</b> = (Win + BE Win) ÷ (Win + BE Win + BE Loss + Lose); No Entry und unbewertete Trades zählen nicht mit. Bei weniger als '+WL_AW_MIN+' bewerteten Trades ist eine Gruppe nur ein Hinweis, kein Beleg.</div>' +
-    '<div class="aw-hero"><div class="aw-hero-q" style="color:'+farbeQ(gesamt.quote, gesamt.wertbar)+'">'+pct(gesamt.quote)+'</div><div><b>Gesamt-Quote</b><br><span class="muted">'+(gesamt.win+gesamt.be_win)+' positiv von '+gesamt.wertbar+' bewerteten Trades ('+gesamt.win+' Win · '+gesamt.be_win+' BE Win · '+gesamt.be_loss+' BE Loss · '+gesamt.lose+' Lose)</span></div></div>' +
+    '<div class="aw-hero"><div class="aw-hero-q" style="color:'+farbeQ(gesamt.quote, gesamt.wertbar)+'">'+pct(gesamt.quote)+'</div><div><b>Gesamt-Quote</b><br><span class="muted">'+(gesamt.win+gesamt.be_win)+' positiv von '+gesamt.wertbar+' bewerteten Trades ('+gesamt.win+' Win · '+gesamt.be_win+' BE Win · '+gesamt.be_loss+' BE Loss · '+gesamt.lose+' Lose'+(anzStarterVerlustAw ? ' · '+anzStarterVerlustAw+' Starter-Verlust, nicht in der Quote' : '')+')</span></div></div>' +
     '<div class="stats" style="margin:10px 0">'+datenqualitaet+'</div>' +
     ((beste.length || schwaechste.length) ? '<div class="aw-hl"><div><h3 style="color:var(--green)">Stärkste Merkmale</h3><ul>'+(beste.map(hl).join('')||'<li class="muted">noch nichts Auffälliges</li>')+'</ul></div>' +
       '<div><h3 style="color:var(--red)">Schwächste Merkmale</h3><ul>'+(schwaechste.map(hl).join('')||'<li class="muted">noch nichts Auffälliges</li>')+'</ul></div></div>' : '') +
@@ -3377,12 +3384,14 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
     const trades = new Map();
     signaleGefiltert.slice().sort((a,b) => a.date.localeCompare(b.date)).forEach(s => {
       const k = wlTradeKey(s);
-      if (!trades.has(k)) trades.set(k, { status: '', levelGebrochenGehalten: false, bruch: '' });
+      if (!trades.has(k)) trades.set(k, { status: '', levelGebrochenGehalten: false, bruch: '', sigs: [] });
+      trades.get(k).sigs.push(s);
       if (s.status) trades.get(k).status = s.status;
       if (s.levelGebrochenGehalten) trades.get(k).levelGebrochenGehalten = true;
       if (s.levelBruch === 'deutlich' || (s.levelBruch === 'minimal' && trades.get(k).bruch !== 'deutlich')) trades.get(k).bruch = s.levelBruch;
     });
-    const tradeStati = [...trades.values()].map(t => t.status);
+    const tradeStati = [...trades.values()].map(t => wlIstStarterVerlust(t.sigs, t.status) ? 'starter_lose' : t.status);
+    const anzStarterVerlust = tradeStati.filter(x => x === 'starter_lose').length;
     const anzTrades = trades.size;
     const anzWin = tradeStati.filter(x => x === 'win').length;
     const anzBeWin = tradeStati.filter(x => x === 'be_win').length;
@@ -3625,7 +3634,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             : '<label class="wl-detail-kurz" style="width:80px">Timeframe(s)<input type="text" class="wle-tf" value="'+esc(s.tf||'')+'" placeholder="z.B. 1D + 3D"></label>') +
           (istFvg ? '' : '<label class="wl-detail-kurz wle-boden1h-wrap" style="width:120px"'+(/\b4H\b/i.test(s.tf||'')?'':' hidden')+' title="Nur bei 4H-Signalen: Gab es zusätzlich einen Boden auf dem 1H-Timeframe?">1H-Boden auch?'+auswahlHtml('wle-boden1h', [['','–'],['ja','Ja, 1H-Boden'],['nein','Nein']], s.boden1h)+'</label>') +
           (nurSignal ? '' : wlTradeFelderHtml(s)) +
-          (nurSignal ? '<label class="wl-detail-kurz" style="width:120px" title="Welche Rolle hatte dieses Signal im Trade? Vorsignal = kam vor dem Entry (Regeln noch nicht erfüllt), Starter = kleine Anfangsposition (~0,2 % Risiko, Limit) bei sehr sauberem Boden auf 1 TF, wenn der nächsthöhere TF schon einen Boden andeutet, Main-Entry = hier wird auf volle Größe gegangen, Bestätigung = kam erst nach dem Entry dazu.">Rolle im Trade'+auswahlHtml('wle-rolle', [['','–'],['vorsignal','Vorsignal'],['starter','Starter (0,2 %)'],['entry','Main-Entry'],['bestaetigung','Bestätigung (nach Entry)']], s.signalRolle)+'</label>' : '') +
+          (nurSignal ? '<label class="wl-detail-kurz" style="width:120px" title="Welche Rolle hatte dieses Signal im Trade? Vorsignal = kam vor dem Entry (Regeln noch nicht erfüllt), Starter = kleine Anfangsposition (~0,2 % Risiko, Limit) bei sehr sauberem Boden auf 1 TF, wenn der nächsthöhere TF schon einen Boden andeutet, Main-Entry = hier wird auf volle Größe gegangen, Bestätigung = kam erst nach dem Entry dazu.">Rolle im Trade <span class="wl-info" tabindex="0" data-tip="Starter-Signal nur verwenden, wenn der Boden auf dem NÄCHSTHÖHEREN Timeframe (z.B. 3D/1W) schon sichtbar ist bzw. sich klar abzeichnet. Zusätzlich: sehr sauberer Boden (12H + 1D gleichzeitig = 1 TF) an einem Swing-Tief. Kleine Position per Limit-Order (~0,2 %). Kommt der höhere TF nie, zählt ein Verlust nur als Starter-Verlust.">!</span>'+auswahlHtml('wle-rolle', [['','–'],['vorsignal','Vorsignal'],['starter','Starter (0,2 %)'],['entry','Main-Entry'],['bestaetigung','Bestätigung (nach Entry)']], s.signalRolle)+'</label>' : '') +
           ((istEma50Retest || istFvg) ? '' : '<label class="wl-detail-kurz" style="width:110px">Event'+auswahlHtml('wle-event', [['','–'],['single','Quick Bottom'],['double','Double Bottom'],['triple','Triple Bottom'],['quadruple','Quadruple Bottom']], s.eventTyp)+'</label>') +
           (istFvg || wlKeinKrypto(s.asset) ? '' : '<label class="wl-detail-kurz" style="width:90px" title="Crypto Fear &amp; Greed Index (0 = extreme Angst, 100 = extreme Gier) am Signal-Tag - wird automatisch eingetragen. Nur ausfüllen, wenn du den Wert überschreiben willst.">Fear &amp; Greed (auto)<input type="number" min="0" max="100" step="1" class="wle-fng" placeholder="'+(s.fearGreed != null ? s.fearGreed : '–')+'" value="'+(s.fearGreedManuell != null ? s.fearGreedManuell : '')+'"></label>') +
           (istFvg ? '' : '<label class="wl-detail-kurz" style="width:74px">Pattern (Gesamt)'+auswahlHtml('wle-pattern', [['','–'],['valid','valid'],['clean','clean'],['choppy','choppy']], s.pattern)+'</label>') +
@@ -3843,6 +3852,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         '<div class="stat"><div class="v pnl-amber">'+anzBeWin+'</div><div class="l">BE Win</div></div>' +
         '<div class="stat"><div class="v pnl-orange">'+anzBeLoss+'</div><div class="l">BE Loss</div></div>' +
         '<div class="stat"><div class="v pnl-neg">'+anzLose+'</div><div class="l">Lose</div></div>' +
+        (anzStarterVerlust ? '<div class="stat" title="Nur Starter-Position (~0,2 %) verloren, nie per Main-Entry vergrößert - zählt nicht als normaler Verlust"><div class="v pnl-orange">'+anzStarterVerlust+'</div><div class="l">Starter-Verlust</div></div>' : '') +
         '<div class="stat"><div class="v" style="color:var(--accent)">'+anzNoEntry+'</div><div class="l">No Entry</div></div>' +
         ((istEma50Retest || istFvg) ? '' : '<div class="stat"><div class="v" style="color:var(--accent)">'+anzLevelGebrochenGehalten+'</div><div class="l">Level gebrochen, aber gehalten<br><span style="opacity:.7">'+anzBruchMin+' minimal · '+anzBruchDeutl+' deutlich</span></div></div>') +
         ((istEma50Retest || istFvg) ? '' : '<div class="stat"><div class="v" style="color:var(--green)">'+anzGuterSpotKauf+'</div><div class="l">💰 Guter Spot-Kauf</div></div>') +
