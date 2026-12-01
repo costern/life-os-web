@@ -358,7 +358,7 @@ router.patch('/:id', async (req, res) => {
       const liste = (Array.isArray(wert) ? wert : []).filter(t => FVG_TFS.includes(t));
       wert = liste.length ? JSON.stringify(liste) : null;
     }
-    else if (key === 'signalRolle') wert = ['vorsignal', 'entry', 'bestaetigung'].includes(wert) ? wert : null;
+    else if (key === 'signalRolle') wert = ['vorsignal', 'starter', 'entry', 'bestaetigung'].includes(wert) ? wert : null;
     else if (key === 'fruehEntryErgebnis') wert = ['win', 'be_win', 'be_loss', 'lose', 'no_entry'].includes(wert) ? wert : null;
     else if (key === 'eventTyp') wert = EVENT_TYPEN.has(wert) ? wert : null;
     else if (key === 'form') wert = FORMEN.has(wert) ? wert : null;

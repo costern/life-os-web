@@ -2574,7 +2574,7 @@ function wlAuswertungHtml(signale){
       form: erstes(t,'form'), boden: erstes(t,'bodenTyp'),
       doppeltDiv: sg.some(s => wlDoppelteDivergenz(s)),
       nichtRegel: sg.every(s => s.regelkonform === false),
-      nurBest: sg.some(s => s.nurBestaetigung), gebrochen: sg.some(s => s.levelGebrochenGehalten), bruchMin: sg.some(s => s.levelBruch === 'minimal'), bruchDeutl: sg.some(s => s.levelBruch === 'deutlich'),
+      nurBest: sg.some(s => s.nurBestaetigung), gebrochen: sg.some(s => s.levelGebrochenGehalten), starter: sg.some(s => s.signalRolle === 'starter'), bruchMin: sg.some(s => s.levelBruch === 'minimal'), bruchDeutl: sg.some(s => s.levelBruch === 'deutlich'),
       spot: sg.some(s => s.guterSpotKauf), analysiert: sg.every(s => s.analysiert),
       frueh: sg.some(s => s.fruehEntryMoeglich === true), fruehErg: erstes(t,'fruehEntryErgebnis'),
       timing: wlTimingInfo(sg), entry: erstes(t,'entrySimulation'), kurs: erstes(t,'kursverlauf'), ziel: [...new Set(sg.flatMap(x => wlZielListe(x.zielmethode)))],
@@ -2651,7 +2651,7 @@ function wlAuswertungHtml(signale){
     nachDef('Doppelte Divergenz', 'lokal + strukturell', [['Doppelte Divergenz', t => t.doppeltDiv], ['ohne', t => !t.doppeltDiv]]),
     nachWert('Form', '', t => t.form, k => WL_FORM_LABEL[k]),
     nachWert('Boden-Typ', '', t => t.boden, k => WL_BODENTYP_LABEL[k]),
-    nachDef('Regel-Status', '', [['regelkonform / nicht bewertet', t => !t.nichtRegel], ['nicht regelkonform', t => t.nichtRegel], ['nur Bestätigung', t => t.nurBest], ['Level gebrochen, aber gehalten', t => t.gebrochen], ['… minimal gebrochen', t => t.bruchMin], ['… deutlich gebrochen', t => t.bruchDeutl], ['💰 guter Spot-Kauf', t => t.spot]]),
+    nachDef('Regel-Status', '', [['regelkonform / nicht bewertet', t => !t.nichtRegel], ['nicht regelkonform', t => t.nichtRegel], ['nur Bestätigung', t => t.nurBest], ['Level gebrochen, aber gehalten', t => t.gebrochen], ['… minimal gebrochen', t => t.bruchMin], ['… deutlich gebrochen', t => t.bruchDeutl], ['💰 guter Spot-Kauf', t => t.spot], ['🟡 mit Starter-Position', t => t.starter]]),
     nachWert('Entry', 'wie wäre der Einstieg gelaufen', t => t.entry, k => WL_ENTRY_LABEL[k] || k),
     nachWert('Kursverlauf', 'was der Kurs nach dem Signal gemacht hat', t => t.kurs, k => WL_KURS_LABEL[k] || k),
     nachWert('Zielmethode', 'mehrere pro Trade möglich – ein Trade zählt bei jeder seiner Zielmethoden', t => t.ziel, k => WL_ZIEL_LABEL[k] || k),
@@ -3625,7 +3625,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             : '<label class="wl-detail-kurz" style="width:80px">Timeframe(s)<input type="text" class="wle-tf" value="'+esc(s.tf||'')+'" placeholder="z.B. 1D + 3D"></label>') +
           (istFvg ? '' : '<label class="wl-detail-kurz wle-boden1h-wrap" style="width:120px"'+(/\b4H\b/i.test(s.tf||'')?'':' hidden')+' title="Nur bei 4H-Signalen: Gab es zusätzlich einen Boden auf dem 1H-Timeframe?">1H-Boden auch?'+auswahlHtml('wle-boden1h', [['','–'],['ja','Ja, 1H-Boden'],['nein','Nein']], s.boden1h)+'</label>') +
           (nurSignal ? '' : wlTradeFelderHtml(s)) +
-          (nurSignal ? '<label class="wl-detail-kurz" style="width:120px" title="Welche Rolle hatte dieses Signal im Trade? Vorsignal = kam vor dem Entry (Regeln noch nicht erfüllt), Entry-Signal = hier wäre eingestiegen worden, Bestätigung = kam erst nach dem Entry dazu.">Rolle im Trade'+auswahlHtml('wle-rolle', [['','–'],['vorsignal','Vorsignal'],['entry','Entry-Signal'],['bestaetigung','Bestätigung (nach Entry)']], s.signalRolle)+'</label>' : '') +
+          (nurSignal ? '<label class="wl-detail-kurz" style="width:120px" title="Welche Rolle hatte dieses Signal im Trade? Vorsignal = kam vor dem Entry (Regeln noch nicht erfüllt), Starter = kleine Anfangsposition (~0,2 % Risiko, Limit) bei sehr sauberem Boden auf 1 TF, wenn der nächsthöhere TF schon einen Boden andeutet, Main-Entry = hier wird auf volle Größe gegangen, Bestätigung = kam erst nach dem Entry dazu.">Rolle im Trade'+auswahlHtml('wle-rolle', [['','–'],['vorsignal','Vorsignal'],['starter','Starter (0,2 %)'],['entry','Main-Entry'],['bestaetigung','Bestätigung (nach Entry)']], s.signalRolle)+'</label>' : '') +
           ((istEma50Retest || istFvg) ? '' : '<label class="wl-detail-kurz" style="width:110px">Event'+auswahlHtml('wle-event', [['','–'],['single','Quick Bottom'],['double','Double Bottom'],['triple','Triple Bottom'],['quadruple','Quadruple Bottom']], s.eventTyp)+'</label>') +
           (istFvg || wlKeinKrypto(s.asset) ? '' : '<label class="wl-detail-kurz" style="width:90px" title="Crypto Fear &amp; Greed Index (0 = extreme Angst, 100 = extreme Gier) am Signal-Tag - wird automatisch eingetragen. Nur ausfüllen, wenn du den Wert überschreiben willst.">Fear &amp; Greed (auto)<input type="number" min="0" max="100" step="1" class="wle-fng" placeholder="'+(s.fearGreed != null ? s.fearGreed : '–')+'" value="'+(s.fearGreedManuell != null ? s.fearGreedManuell : '')+'"></label>') +
           (istFvg ? '' : '<label class="wl-detail-kurz" style="width:74px">Pattern (Gesamt)'+auswahlHtml('wle-pattern', [['','–'],['valid','valid'],['clean','clean'],['choppy','choppy']], s.pattern)+'</label>') +
