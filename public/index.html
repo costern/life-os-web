@@ -100,16 +100,17 @@
     <section class="page" id="page-disziplin">
       <div class="grid">
         <div class="card wide">
-          <h2>📖 Täglich lesen</h2>
-          <div id="readingView"></div>
-          <button class="btn" id="editReadingBtn" style="margin-top:10px">Bearbeiten</button>
-          <div id="readingEdit" style="display:none;margin-top:10px">
-            <textarea id="readingTa" style="width:100%;min-height:320px;font-family:inherit;font-size:14px;
-              padding:12px;border:1px solid var(--line);border-radius:10px"></textarea>
-            <div style="margin-top:8px;display:flex;gap:8px">
-              <button class="btn" id="saveReadingBtn">Speichern</button>
-              <button class="btn ghost" id="cancelReadingBtn">Abbrechen</button>
+          <div class="rd-kopf">
+            <h2>📖 Täglich lesen</h2>
+            <div class="rd-btns">
+              <button class="btn" id="editReadingBtn">Bearbeiten</button>
+              <button class="btn" id="saveReadingBtn" hidden>Speichern</button>
+              <button class="btn ghost" id="cancelReadingBtn" hidden>Abbrechen</button>
             </div>
+          </div>
+          <div id="readingView" title="Doppelklick zum Bearbeiten"></div>
+          <div id="readingEdit" style="display:none">
+            <textarea id="readingTa" class="rd-ta" spellcheck="true"></textarea>
           </div>
         </div>
       </div>

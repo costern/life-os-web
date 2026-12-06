@@ -925,31 +925,78 @@ async function ladeOvTrades(){
 })();
 
 (function(){
+  // Taeglich lesen: Bearbeiten direkt an Ort und Stelle (Colin, 06.12.2026) - der Text wird
+  // zum Eingabefeld in gleicher Schrift/Position, kein extra Fenster weiter unten.
   const view = document.getElementById('readingView');
   const editBox = document.getElementById('readingEdit');
   const ta = document.getElementById('readingTa');
+  const bEdit = document.getElementById('editReadingBtn');
+  const bSave = document.getElementById('saveReadingBtn');
+  const bCancel = document.getElementById('cancelReadingBtn');
   let current = '';
+  let editing = false;
 
   function renderView(md){
-    view.innerHTML = md ? '<div style="white-space:pre-wrap;line-height:1.6;font-size:14px">'+esc(md)+'</div>'
+    view.innerHTML = md ? '<div class="rd-text">'+esc(md)+'</div>'
       : '<div class="empty">Noch nichts eingetragen – auf "Bearbeiten" klicken.</div>';
   }
+  function autoHoehe(){ ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; }
+  function scrollRoot(){ return document.scrollingElement || document.documentElement; }
 
   async function laden(){
-    try { const d = await api('/reading'); current = d.content_md || ''; renderView(current); }
+    try { const d = await api('/reading'); current = d.content_md || ''; if (!editing) renderView(current); }
     catch(e){ view.innerHTML = '<div class="err">Nicht ladbar: '+esc(e.message)+'</div>'; }
   }
   window.ladeReading = laden;
   laden();
 
-  document.getElementById('editReadingBtn').addEventListener('click', () => {
-    ta.value = current; editBox.style.display = 'block'; ta.focus();
-  });
-  document.getElementById('cancelReadingBtn').addEventListener('click', () => { editBox.style.display = 'none'; });
-  document.getElementById('saveReadingBtn').addEventListener('click', async () => {
+  function setModus(an){
+    editing = an;
+    bEdit.hidden = an; bSave.hidden = !an; bCancel.hidden = !an;
+  }
+  // caretPos: Zeichen-Position im Text (z.B. vom Doppelklick), sonst Anfang
+  function bearbeiten(caretPos){
+    const vorher = view.getBoundingClientRect().top;
+    ta.value = current;
+    view.style.display = 'none'; editBox.style.display = 'block';
+    autoHoehe();
+    // Seite nicht springen lassen: Text bleibt optisch an der gleichen Stelle
+    const nachher = editBox.getBoundingClientRect().top;
+    scrollRoot().scrollTop += (nachher - vorher);
+    const pos = typeof caretPos === 'number' ? caretPos : 0;
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(pos, pos);
+    setModus(true);
+  }
+  function beenden(){
+    editBox.style.display = 'none'; view.style.display = '';
+    setModus(false);
+  }
+  function caretAusKlick(ev){
+    let node = null, off = 0;
+    if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(ev.clientX, ev.clientY); if (r) { node = r.startContainer; off = r.startOffset; } }
+    else if (document.caretPositionFromPoint) { const r = document.caretPositionFromPoint(ev.clientX, ev.clientY); if (r) { node = r.offsetNode; off = r.offset; } }
+    const box = view.querySelector('.rd-text');
+    if (!node || !box || !box.contains(node)) return undefined;
+    // Text liegt in einem einzigen Textknoten -> Offset = Position im Rohtext
+    let pos = 0; const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { if (w.currentNode === node) return pos + off; pos += w.currentNode.nodeValue.length; }
+    return undefined;
+  }
+
+  ta.addEventListener('input', autoHoehe);
+  view.addEventListener('dblclick', ev => { const p = caretAusKlick(ev); window.getSelection && window.getSelection().removeAllRanges(); bearbeiten(p); });
+  bEdit.addEventListener('click', () => bearbeiten());
+  bCancel.addEventListener('click', beenden);
+  async function speichern(){
     try { const d = await api('/reading', { method:'PUT', body: JSON.stringify({ content: ta.value }) });
-      current = d.content_md; renderView(current); editBox.style.display = 'none'; }
+      current = d.content_md; renderView(current); beenden(); }
     catch(e){ alert('Konnte nicht gespeichert werden: ' + e.message); }
+  }
+  bSave.addEventListener('click', speichern);
+  ta.addEventListener('keydown', ev => {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key === 's') { ev.preventDefault(); speichern(); }
+    if (ev.key === 'Escape') beenden();
   });
 })();
 
