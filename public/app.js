@@ -4453,13 +4453,13 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           '<div class="wl-trade-felder-titel"><b>Trade-Felder</b> <span class="muted">– gelten für alle '+verwandte.length+' Signale dieses Trades. Pro Signal (unten bei „Details“) nur noch Chart-Struktur und Rolle.</span></div>' +
           '<div class="wl-detail-grid wl-trade-felder-scope">'+wlTradeFelderHtml(repSignal)+'</div>' +
           '<label class="wl-detail-voll">Details (gemeinsam für den gesamten Trade)' +
-            '<textarea class="wle-trade-gesamt-details tl-notiz-auto" rows="1" placeholder="Ausführliche Analyse für den GESAMTEN Trade über alle Timeframes: Kontext, Divergenzen, Entry/SL-Überlegungen, was gelernt…">'+esc(gemeinsamerText)+'</textarea>' +
+            '<textarea class="wle-trade-gesamt-details tl-notiz-auto" rows="1" data-orig="'+esc(gemeinsamerText)+'" placeholder="Ausführliche Analyse für den GESAMTEN Trade über alle Timeframes: Kontext, Divergenzen, Entry/SL-Überlegungen, was gelernt…">'+esc(gemeinsamerText)+'</textarea>' +
           '</label>' +
           (!zeigeNewsFeld ? '' :
             '<div class="wl-trade-gesamt-news-wrap">' +
               (gemeinsamerNewsText ? '' : '<button type="button" class="wl-signal-felder-toggle wl-trade-gesamt-news-toggle">+ News hinzufügen</button>') +
               '<label class="wl-detail-voll wl-trade-gesamt-news-feld"'+(gemeinsamerNewsText ? '' : ' style="display:none"')+'>News (kurz, gemeinsam für den gesamten Trade)' +
-                '<textarea class="wle-trade-gesamt-news tl-notiz-auto" rows="1" placeholder="Kurze Markt-News zu diesem Trade…">'+esc(gemeinsamerNewsText)+'</textarea>' +
+                '<textarea class="wle-trade-gesamt-news tl-notiz-auto" rows="1" data-orig="'+esc(gemeinsamerNewsText)+'" placeholder="Kurze Markt-News zu diesem Trade…">'+esc(gemeinsamerNewsText)+'</textarea>' +
               '</label>' +
             '</div>') +
           '<label class="wl-detail-kurz" style="width:260px" title="Gilt für den ganzen Trade. Gezählt wird ab dem frühesten Signal dieser Trade-ID ('+esc(wlDatumLabel(chronologisch[0]))+').">⏱ Ziel / 3R erreicht am (ganzer Trade)' +
@@ -4707,11 +4707,14 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         const newsFeld = box.querySelector('.wle-trade-gesamt-news');
         const msg = box.querySelector('.wl-trade-gesamt-msg');
         const ids = box.dataset.ids.split(',').filter(Boolean);
-        const text = feld.value.trim() || null;
-        const newsText = newsFeld ? (newsFeld.value.trim() || null) : undefined;
+        // Nur geaenderte Textfelder mitschicken (Colin, 06.12.2026): sonst ueberschreibt ein
+        // beim Laden leeres Feld Inhalte, die inzwischen anders (z.B. von Claude) eingetragen wurden.
+        const geaendert = f => f && f.value.trim() !== (f.dataset.orig || '').trim();
+        const text = geaendert(feld) ? (feld.value.trim() || null) : undefined;
+        const newsText = geaendert(newsFeld) ? (newsFeld.value.trim() || null) : undefined;
         const zielFeld = box.querySelector('.wle-trade-gesamt-zieldatum');
         const zielDatum = zielFeld ? (zielFeld.value || null) : undefined;
-        const body = Object.assign({ details: text }, wlTradeFelderAuslesen(box));
+        const body = Object.assign(text !== undefined ? { details: text } : {}, wlTradeFelderAuslesen(box));
         if (newsText !== undefined) body.news = newsText;
         if (zielDatum !== undefined) body.zielDatum = zielDatum;
         gesamtSaveBtn.disabled = true; gesamtSaveBtn.textContent = 'Speichert…';
@@ -4722,11 +4725,13 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             const sigRef = alleSignale.find(s => String(s.id) === String(id));
             if (sigRef) {
               if (antworten[k] && typeof antworten[k] === 'object') Object.assign(sigRef, antworten[k]);
-              sigRef.details = text;
+              if (text !== undefined) sigRef.details = text;
               if (newsText !== undefined) sigRef.news = newsText;
               if (zielDatum !== undefined) sigRef.zielDatum = zielDatum;
             }
           });
+          if (text !== undefined) feld.dataset.orig = feld.value;
+          if (newsText !== undefined && newsFeld) newsFeld.dataset.orig = newsFeld.value;
           msg.textContent = 'Gespeichert ✓'; msg.className = 'te-msg wl-trade-gesamt-msg ok';
           // Tabellenzeilen (Ergebnis-Badges etc.) aller Signale dieses Trades auffrischen
           ids.forEach(id => { const sg = alleSignale.find(x => String(x.id) === String(id)); if (sg && typeof wlAktualisiereZeile === 'function') wlAktualisiereZeile(sg); });
