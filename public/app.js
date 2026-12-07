@@ -3578,7 +3578,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       if (!date) { dateFeld.classList.add('datum-feld-ungueltig'); alert('Bitte ein vollständiges Datum eingeben, z.B. 26.03.2025.'); return null; }
       return {
         date,
-        asset: scope.querySelector('.wle-asset').value.trim(),
+        ...(scope.querySelector('.wle-asset') ? { asset: scope.querySelector('.wle-asset').value.trim() } : {}),
         ...(scope.querySelector('.wle-tf') ? { tf: scope.querySelector('.wle-tf').value.trim() || null } : {}),
         ...(scope.querySelector('.wle-boden1h') ? { boden1h: scope.querySelector('.wle-boden1h').value || null } : {}),
         ...(scope.querySelector('.wle-levelgruppe') ? { levelGruppe: scope.querySelector('.wle-levelgruppe').value || null } : {}),
@@ -3698,6 +3698,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       if (mtf === null) { delete erg.mtf; delete erg.mtfGleichesLevel; }
       if (!q('wle-fruehmoeglich')) { delete erg.fruehEntryMoeglich; delete erg.fruehEntryErgebnis; }
       if (q('wle-rr')) erg.rr = q('wle-rr').value;
+      if (q('wle-tasset') && q('wle-tasset').value.trim()) erg.asset = q('wle-tasset').value.trim();
       return erg;
     }
 
@@ -3756,7 +3757,8 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           '<label class="wl-detail-kurz" style="width:82px">Datum<input type="text" class="wle-date" value="'+formatSchlauesDatum(parseSchlauesDatum(s.date))+'" placeholder="TT.MM.JJJJ"></label>' +
           '<label class="wl-detail-kurz" style="width:76px" title="Kerzen-Close, leer = Tageschart-Close (automatisch 01:00 im Winter / 02:00 im Sommer)">Uhrzeit' +
             '<input type="time" class="wle-uhrzeit" value="'+esc(s.uhrzeit||'')+'"></label>' +
-          '<label class="wl-detail-kurz" style="width:100px">Asset<input type="text" class="wle-asset" value="'+esc(s.asset)+'" placeholder="z.B. BTC"></label>' +
+          // Bei Signalen eines Trades steht das Asset oben in der Trade-Gesamtansicht (gilt fuer alle)
+          (nurSignal ? '' : '<label class="wl-detail-kurz" style="width:100px">Asset<input type="text" class="wle-asset" value="'+esc(s.asset)+'" placeholder="z.B. BTC"></label>') +
           (istFvg ? ''
             : '<label class="wl-detail-kurz" style="width:80px">Timeframe(s)<input type="text" class="wle-tf" value="'+esc(s.tf||'')+'" placeholder="z.B. 1D + 3D"></label>') +
           (istFvg ? '' : '<label class="wl-detail-kurz wle-boden1h-wrap" style="width:120px"'+(/\b4H\b/i.test(s.tf||'')?'':' hidden')+' title="Nur bei 4H-Signalen: Gab es zusätzlich einen Boden auf dem 1H-Timeframe?">1H-Boden auch?'+auswahlHtml('wle-boden1h', [['','–'],['ja','Ja, 1H-Boden'],['nein','Nein']], s.boden1h)+'</label>') +
@@ -4451,7 +4453,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         '<div class="wl-trade-gesamt-kopf">📎 Trade-Gesamtansicht – Trade-ID '+esc(tid)+' ('+verwandte.length+' Signale, alle Timeframes auf einen Blick) '+wlTimingBadgeHtml(wlTimingInfo(verwandte))+'</div>' +
         '<div class="wl-trade-gesamt-details-box" data-ids="'+esc(alleIds)+'">' +
           '<div class="wl-trade-felder-titel"><b>Trade-Felder</b> <span class="muted">– gelten für alle '+verwandte.length+' Signale dieses Trades. Pro Signal (unten bei „Details“) nur noch Chart-Struktur und Rolle.</span></div>' +
-          '<div class="wl-detail-grid wl-trade-felder-scope">'+wlTradeFelderHtml(repSignal)+'</div>' +
+          '<div class="wl-detail-grid wl-trade-felder-scope"><label class="wl-detail-kurz" style="width:100px">Asset<input type="text" class="wle-tasset" value="'+esc(repSignal.asset||'')+'" placeholder="z.B. BTC"></label>'+wlTradeFelderHtml(repSignal)+'</div>' +
           '<label class="wl-detail-voll">Details (gemeinsam für den gesamten Trade)' +
             '<textarea class="wle-trade-gesamt-details tl-notiz-auto" rows="1" data-orig="'+esc(gemeinsamerText)+'" placeholder="Ausführliche Analyse für den GESAMTEN Trade über alle Timeframes: Kontext, Divergenzen, Entry/SL-Überlegungen, was gelernt…">'+esc(gemeinsamerText)+'</textarea>' +
           '</label>' +
