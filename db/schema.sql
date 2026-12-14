@@ -496,3 +496,6 @@ ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS level_gruppe TEXT;
 -- level_bruch: Staerke des zwischenzeitlichen Level-Bruchs ('minimal' = Close nur knapp unter dem
 -- Pivot, 'deutlich' = Close klar darunter). NULL bei level_gebrochen_gehalten=true = Staerke offen.
 ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS level_bruch TEXT;
+
+-- mtf_signale: MTF-Bottoms (15m/30m/1H) je Timeframe {tf, level, zeit, status, frueh}
+ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS mtf_signale JSONB;

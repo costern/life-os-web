@@ -3001,6 +3001,12 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
   // "Level gebrochen", Marktphase und Divergenzen; Timeframe als feste Auswahl (5m-4H).
   const istFvg = STRATEGIE === 'fvg';
   const WL_FVG_TFS = ['5m', '15m', '30m', '1H', '2H', '4H'];
+  // MTF Bottoms (Colin, 14.12.2026): Intraday-Boden ueber 15m/30m/1H - pro Timeframe Level,
+  // Uhrzeit, Status und Frueh-Entry; ohne Fear & Greed, Divergenzen, Boden-Typ,
+  // "nur Bestaetigung" und Spot-Kauf.
+  const istMtf = STRATEGIE === 'mtf_bottom';
+  const WL_MTF_TFS = ['15m', '30m', '1H'];
+  const ohneBottomExtras = istFvg || istMtf;
   // Eigenes, von "Details" getrenntes News-Feld in der Trade-Gesamtansicht - bislang nur
   // fuer Bottom Events (Colins Wunsch, siehe wlRenderTradeGesamt weiter unten).
   const zeigeNewsFeld = STRATEGIE === 'double_bottom';
@@ -3585,6 +3591,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         ...(scope.querySelector('.wle-mtfsig') ? { mtf: scope.querySelector('.wle-mtfsig').value } : {}),
         ...(scope.querySelector('.wle-notesig') ? { note: scope.querySelector('.wle-notesig').value } : {}),
         ...wlFvgAuslesen(scope),
+        ...wlMtfAuslesen(scope),
         // Event-Typ, Pivot-Level, Form und Boden-Typ gibt es auf der 50er-EMA-Retest-Seite
         // nicht mehr (Bottom-spezifische Felder, siehe istEma50Retest weiter oben) - die
         // .wle-*-Elemente fehlen dort im Scope. Wie beim "details"-Feld unten wird der Key
@@ -3627,6 +3634,37 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
     // Entry-Zeitpunkt und Timeframe der Vektor-Kerze fuer den Stop-Loss.
     // FVG-Panel (Colin, 25.11.2026): kompakter Block ganz links ueber dem Feld-Grid - Timeframe-
     // Signale mit Uhrzeit, Vektor-Bruchkerzen, Entry/Exit-Zeitpunkt, SL-Timeframe + berechnete Dauern.
+    function wlMtfPanelHtml(s){
+      const sig = Array.isArray(s.mtfSignale) ? s.mtfSignale : [];
+      const st = [['','–'],['bestaetigt','bestätigt'],['sichtbar','sichtbar, noch nicht bestätigt'],['kam_nicht','kam nicht']];
+      const zeilen = WL_MTF_TFS.map(tf => { const e = sig.find(x => x.tf === tf) || {};
+        return '<div class="wl-mtf-zeile" data-tf="'+tf+'"><b class="wl-mtf-tf">'+tf+'</b>' +
+          '<label>Level (Boden)<input type="text" inputmode="decimal" class="wle-mtflevel" value="'+esc(e.level != null ? String(e.level) : '')+'" placeholder="z.B. 21450"></label>' +
+          '<label>Uhrzeit<input type="time" class="wle-mtfzeit" value="'+esc(e.zeit||'')+'"></label>' +
+          '<label>Status'+auswahlHtml('wle-mtfstatus', st, e.status||'')+'</label>' +
+          '<label class="wl-check" title="Früheinstieg möglich, z.B. weil das Signal schon sichtbar, aber noch nicht bestätigt war"><input type="checkbox" class="wle-mtffrueh"'+(e.frueh?' checked':'')+'> Früh-Entry möglich</label>' +
+        '</div>'; }).join('');
+      return '<div class="wl-fvg-panel wl-mtf-panel"><div class="wl-fvg-karte"><div class="wl-fvg-titel">Timeframes (15m · 30m · 1H)</div>'+zeilen +
+        '<div class="wl-mtf-info muted">'+wlMtfLevelInfo(sig)+'</div></div></div>';
+    }
+    // Abstand der Boden-Level zwischen den Timeframes in % (0 = exakt gleiches Level)
+    function wlMtfLevelInfo(sig){
+      const lv = tf => { const e = (sig||[]).find(x => x.tf === tf); return e && e.level != null && isFinite(e.level) ? Number(e.level) : null; };
+      const d = (a, b) => (a != null && b != null && a) ? ((b - a) / a * 100) : null;
+      const f = x => x == null ? '–' : (Math.abs(x) < 0.005 ? 'gleiches Level' : (x > 0 ? '+' : '')+x.toFixed(2).replace('.', ',')+' %');
+      const best = (sig||[]).filter(x => x.status === 'bestaetigt').length;
+      return 'Level-Abstand 15m→30m: <b>'+f(d(lv('15m'), lv('30m')))+'</b> · 30m→1H: <b>'+f(d(lv('30m'), lv('1H')))+'</b> · bestätigt: <b>'+best+'/3</b>';
+    }
+    function wlMtfAuslesen(scope){
+      if (!scope.querySelector('.wl-mtf-zeile')) return {};
+      const liste = [...scope.querySelectorAll('.wl-mtf-zeile')].map(z => {
+        const lvRoh = z.querySelector('.wle-mtflevel').value.trim().replace(/\s/g, '').replace(',', '.');
+        const level = lvRoh === '' ? null : parseFloat(lvRoh);
+        return { tf: z.dataset.tf, level: isFinite(level) ? level : null, zeit: z.querySelector('.wle-mtfzeit').value || null,
+          status: z.querySelector('.wle-mtfstatus').value || null, frueh: z.querySelector('.wle-mtffrueh').checked };
+      }).filter(e => e.level != null || e.zeit || e.status || e.frueh);
+      return { mtfSignale: liste };
+    }
     function wlFvgPanelHtml(s){
       const sig = Array.isArray(s.fvgSignale) ? s.fvgSignale : [];
       const sigZeilen = WL_FVG_TFS.map(tf => { const e = sig.find(x => x.tf === tf);
@@ -3753,7 +3791,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
     // die Trade-Felder stehen dann einmal oben in der Trade-Gesamtansicht.
     function wlFelderGridHtml(s, nurSignal){
       const st = wlStatus(s);
-      return (istFvg ? wlFvgPanelHtml(s) : '') + '<div class="wl-detail-grid">' +
+      return (istFvg ? wlFvgPanelHtml(s) : '') + (istMtf ? wlMtfPanelHtml(s) : '') + '<div class="wl-detail-grid">' +
           '<label class="wl-detail-kurz" style="width:82px">Datum<input type="text" class="wle-date" value="'+formatSchlauesDatum(parseSchlauesDatum(s.date))+'" placeholder="TT.MM.JJJJ"></label>' +
           '<label class="wl-detail-kurz" style="width:76px" title="Kerzen-Close, leer = Tageschart-Close (automatisch 01:00 im Winter / 02:00 im Sommer)">Uhrzeit' +
             '<input type="time" class="wle-uhrzeit" value="'+esc(s.uhrzeit||'')+'"></label>' +
@@ -3765,17 +3803,17 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           (nurSignal ? '' : wlTradeFelderHtml(s)) +
           (nurSignal ? '<label class="wl-detail-kurz" style="width:120px">Rolle im Trade <span class="wl-info" tabindex="0" data-tip="Vorsignal: kam vor dem Entry, Regeln noch nicht erfüllt – kein Trade. Starter (~0,2 %, Limit-Order): NUR wenn der Boden auf dem NÄCHSTHÖHEREN Timeframe (z.B. 3D/1W) schon sichtbar ist bzw. sich klar abzeichnet, plus sehr sauberer Boden an einem Swing-Tief (12H + 1D gleichzeitig = 1 TF). Kommt der höhere TF nie, zählt ein Verlust nur als Starter-Verlust. Main-Entry: zweiter echter TF bestätigt – hier auf volle Größe. Bestätigung: kam erst nach dem Entry dazu.">!</span>'+auswahlHtml('wle-rolle', [['','–'],['vorsignal','Vorsignal'],['starter','Starter (0,2 %)'],['entry','Main-Entry'],['bestaetigung','Bestätigung (nach Entry)']], s.signalRolle)+'</label>' : '') +
           ((istEma50Retest || istFvg) ? '' : '<label class="wl-detail-kurz" style="width:110px">Event'+auswahlHtml('wle-event', [['','–'],['single','Quick Bottom'],['double','Double Bottom'],['triple','Triple Bottom'],['quadruple','Quadruple Bottom']], s.eventTyp)+'</label>') +
-          (istFvg || wlKeinKrypto(s.asset) ? '' : '<label class="wl-detail-kurz" style="width:90px" title="Crypto Fear &amp; Greed Index (0 = extreme Angst, 100 = extreme Gier) am Signal-Tag - wird automatisch eingetragen. Nur ausfüllen, wenn du den Wert überschreiben willst.">Fear &amp; Greed (auto)<input type="number" min="0" max="100" step="1" class="wle-fng" placeholder="'+(s.fearGreed != null ? s.fearGreed : '–')+'" value="'+(s.fearGreedManuell != null ? s.fearGreedManuell : '')+'"></label>') +
+          (ohneBottomExtras || wlKeinKrypto(s.asset) ? '' : '<label class="wl-detail-kurz" style="width:90px" title="Crypto Fear &amp; Greed Index (0 = extreme Angst, 100 = extreme Gier) am Signal-Tag - wird automatisch eingetragen. Nur ausfüllen, wenn du den Wert überschreiben willst.">Fear &amp; Greed (auto)<input type="number" min="0" max="100" step="1" class="wle-fng" placeholder="'+(s.fearGreed != null ? s.fearGreed : '–')+'" value="'+(s.fearGreedManuell != null ? s.fearGreedManuell : '')+'"></label>') +
           (istFvg ? '' : '<label class="wl-detail-kurz" style="width:74px">Pattern (Gesamt)'+auswahlHtml('wle-pattern', [['','–'],['valid','valid'],['clean','clean'],['choppy','choppy']], s.pattern)+'</label>') +
           (istFvg ? '' : '<label>Kerzen'+auswahlHtml('wle-candles', [['','–'],['choppy','Choppy Candles'],['decent','Decent Candles'],['gap','Gap Candles'],['mini','Mini Candles (Doji/Hammer/Shooting Star)']], s.candles)+'</label>') +
-          (istFvg ? '' : '<label>Divergenz lokal'+auswahlHtml('wle-divlokal', [['','–'],['leicht','Leichte RSI Div.'],['rsi','RSI Div.'],['stark','Starke RSI Div.'],['none','No Div.'],['hidden','RSI Hidden Div.']], s.divLokal)+'</label>') +
-          (istFvg ? '' : '<label>Divergenz strukturell'+auswahlHtml('wle-divstruktur', [['','–'],['leicht','Leichte RSI Div.'],['rsi','RSI Div.'],['stark','Starke RSI Div.'],['none','No Div.'],['hidden','RSI Hidden Div.']], s.divStruktur)+'</label>') +
+          (ohneBottomExtras ? '' : '<label>Divergenz lokal'+auswahlHtml('wle-divlokal', [['','–'],['leicht','Leichte RSI Div.'],['rsi','RSI Div.'],['stark','Starke RSI Div.'],['none','No Div.'],['hidden','RSI Hidden Div.']], s.divLokal)+'</label>') +
+          (ohneBottomExtras ? '' : '<label>Divergenz strukturell'+auswahlHtml('wle-divstruktur', [['','–'],['leicht','Leichte RSI Div.'],['rsi','RSI Div.'],['stark','Starke RSI Div.'],['none','No Div.'],['hidden','RSI Hidden Div.']], s.divStruktur)+'</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label>Pivot-Level'+auswahlHtml('wle-pivot', [['','–'],['exakt','Exakt gleiches Level (auf den Pip genau)'],['perfekt','Perfektes Level'],['nicht_perfekt','Leicht abweichendes Level'],['zu_weit_abweichend','Zu weit abweichendes Level']], s.pivotLevel)+'</label>') +
           '<label class="wl-detail-kurz" style="width:56px" title="Note DIESES Signals: A = gut genug für einen Trade (Position/Versuch), B = zu dem Zeitpunkt nicht gut genug">Note'+auswahlHtml('wle-notesig', [['','–']].concat(WL_NOTEN.map(n => [n, n])), s.note)+'</label>' +
           (istFvg ? '' : '<label class="wl-detail-kurz" style="width:78px" title="MTF aus Sicht DIESES Signals: wie viele Timeframes waren zu dem Zeitpunkt bestätigt bzw. schon absehbar? (12H + 1D zählen als einer)">MTF'+auswahlHtml('wle-mtfsig', [['','–'],['1','Only 1 TF'],['2','2 TF (Achtung: 12H, 1D)'],['4','2 TF'],['3','3 TF']], s.mtf ? String(s.mtf) : '')+'</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label class="wl-detail-kurz" style="width:70px" title="Pivot-Level über die Timeframes: Signale dieses Trades mit dem GLEICHEN Buchstaben liegen auf demselben Level (z.B. 1D = A, 3D = A, 1W = B). Bei nur einem Signal leer lassen.">Level'+auswahlHtml('wle-levelgruppe', [['','–'],['A','A'],['B','B'],['C','C'],['D','D']], s.levelGruppe)+'</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label>Form'+auswahlHtml('wle-form', s.form === 'bogen_unsauber' ? WL_FORM_OPTIONEN.concat([['bogen_unsauber','Bogen unsauber (alt – bitte neu zuordnen)']]) : WL_FORM_OPTIONEN, s.form)+'</label>') +
-          ((istEma50Retest || istFvg) ? '' : '<label title="Strukturell unterschiedliche Boden-Arten, v.a. im 1W/1M-Chart: Basisboden = lange Seitwaerts-Akkumulation auf gleichem Level ueber viele Wochen/Monate; W-Pattern = kompakter, scharfer Doppelboden ueber wenige Kerzen">Boden-Typ'+auswahlHtml('wle-bodentyp', [['','–'],['basisboden','Basisboden'],['w_pattern','W-Pattern']], s.bodenTyp)+'</label>') +
+          ((istEma50Retest || ohneBottomExtras) ? '' : '<label title="Strukturell unterschiedliche Boden-Arten, v.a. im 1W/1M-Chart: Basisboden = lange Seitwaerts-Akkumulation auf gleichem Level ueber viele Wochen/Monate; W-Pattern = kompakter, scharfer Doppelboden ueber wenige Kerzen">Boden-Typ'+auswahlHtml('wle-bodentyp', [['','–'],['basisboden','Basisboden'],['w_pattern','W-Pattern']], s.bodenTyp)+'</label>') +
           '<label class="wl-detail-kurz" style="width:88px" title="gleiche Nummer bei mehreren Signalen = ein Trade · aktuell höchste: '+tradeIdInfo.hoechste+' · nächste freie: '+tradeIdInfo.naechsteFrei+'">Trade-ID' +
             '<input type="text" class="wle-tradeid" value="'+esc(s.tradeId||'')+'" placeholder="'+tradeIdInfo.naechsteFrei+'">' +
             '<span class="wl-tradeid-info muted" id="wl-tid-info-'+s.id+'"></span></label>' +
@@ -3788,11 +3826,11 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           (istFvg ? '' : '<label class="wl-check"><input type="checkbox" class="wle-multiasset"'+(s.multiAsset?' checked':'')+'> Multi-Asset (mehrere Assets gleichzeitig)</label>') +
           ((istEma50Retest || istFvg) ? '' : (() => { const v = (s.levelBruch || (s.levelGebrochenGehalten ? 'offen' : '')); const o = (w,t) => '<option value="'+w+'"'+(v===w?' selected':'')+'>'+t+'</option>';
             return '<label class="wl-check" title="Minimal = Kerzen-Close nur knapp unter dem Pivot-Level (Docht-artig, sofort zurück). Deutlich = Close klar unter dem Level (z.B. mehrere Kerzen oder großer Body darunter), am Ende aber doch gehalten.">Level zwischenzeitlich gebrochen, aber gehalten: <select class="wle-levelbruch">'+o('','nein')+(v==='offen'?o('offen','ja (Stärke offen)'):'')+o('minimal','minimal gebrochen')+o('deutlich','deutlich gebrochen')+'</select></label>'; })()) +
-          (istFvg ? '' : '<label class="wl-check" title="Kein eigenstaendiges, regelkonformes Setup (z.B. kein eindeutiges Pivot-Level, choppy Candles, Pattern zu kurz - keine/nur eine Kerze zwischen den Tiefpunkten) - bestaetigt nur eine groessere Bewegung. Ergebnis trotzdem eintragen, als haette man nach Standardregeln gehandelt, damit sichtbar bleibt, ob es funktioniert haette."><input type="checkbox" class="wle-nurbestaetigung"'+(s.nurBestaetigung?' checked':'')+'> Nur bestätigendes Signal (kein eigenständiges Setup)</label>') +
-          ((istEma50Retest || istFvg) ? '' : '<label class="wl-check" title="Kein valides/regelkonformes MTF-Setup (z.B. nur ein einzelnes 1W/2W-Signal ohne Bestaetigung), war im Nachhinein aber trotzdem ein guter Spot-Einkaufspreis - unabhaengig davon, ob es am Ende der absolute Boden war."><input type="checkbox" class="wle-gutspotkauf"'+(s.guterSpotKauf?' checked':'')+'> 💰 Guter Spot-Einkaufspreis</label>') +
+          (ohneBottomExtras ? '' : '<label class="wl-check" title="Kein eigenstaendiges, regelkonformes Setup (z.B. kein eindeutiges Pivot-Level, choppy Candles, Pattern zu kurz - keine/nur eine Kerze zwischen den Tiefpunkten) - bestaetigt nur eine groessere Bewegung. Ergebnis trotzdem eintragen, als haette man nach Standardregeln gehandelt, damit sichtbar bleibt, ob es funktioniert haette."><input type="checkbox" class="wle-nurbestaetigung"'+(s.nurBestaetigung?' checked':'')+'> Nur bestätigendes Signal (kein eigenständiges Setup)</label>') +
+          ((istEma50Retest || ohneBottomExtras) ? '' : '<label class="wl-check" title="Kein valides/regelkonformes MTF-Setup (z.B. nur ein einzelnes 1W/2W-Signal ohne Bestaetigung), war im Nachhinein aber trotzdem ein guter Spot-Einkaufspreis - unabhaengig davon, ob es am Ende der absolute Boden war."><input type="checkbox" class="wle-gutspotkauf"'+(s.guterSpotKauf?' checked':'')+'> 💰 Guter Spot-Einkaufspreis</label>') +
         '</div>' +
         '<label class="wl-detail-voll">Notiz (kurz)<input type="text" class="wle-notiz" value="'+esc(s.notiz||'')+'" placeholder="kurze Notiz für die Tabelle"></label>' +
-        ((istEma50Retest || istFvg) ? '' : '<label class="wl-detail-voll">Spot-Einkaufspreis (optional)<input type="text" class="wle-spotkaufpreis" value="'+esc(s.spotKaufPreis||'')+'" placeholder="z.B. 82.100 $ oder Preisbereich"></label>');
+        ((istEma50Retest || ohneBottomExtras) ? '' : '<label class="wl-detail-voll">Spot-Einkaufspreis (optional)<input type="text" class="wle-spotkaufpreis" value="'+esc(s.spotKaufPreis||'')+'" placeholder="z.B. 82.100 $ oder Preisbereich"></label>');
     }
 
     // Eingeklappter Umschalter + Formular fuer EIN Signal innerhalb der Trade-Gesamtansicht
@@ -3855,7 +3893,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         '<th>'+sel('setup',[['quick','Quick'],['double','Double'],['triple','Triple'],['quadruple','Quadruple'],['mtf1','Only 1 TF'],['mtf2','2 TF (12H+1D)'],['mtf4','MTF 2'],['mtf3','MTF 3'],['multi','Multi-Asset'],['bogen','Bogen'],['bottom','Bottom']],f.setup)+'</th>' +
         (istFvg ? '' : '<th>'+sel('phase',[['uptrend','Uptrend'],['downtrend','Downtrend'],['ranging','Range']],f.phase)+'</th>') +
         (istFvg ? '' : '<th>'+sel('pattern',[['pattern:clean','clean'],['pattern:valid','valid'],['pattern:choppy','choppy'],['candles:mini','Mini Candles'],['candles:gap','Gap Candles'],['candles:decent','Decent Candles'],['candles:choppy','Choppy Candles'],['pivot:exakt','Pivot exakt'],['pivot:perfekt','Pivot perfekt'],['pivot:nicht_perfekt','Pivot abweichend'],['pivot:zu_weit_abweichend','Pivot zu weit']],f.pattern)+'</th>') +
-        (istFvg ? '' : '<th>'+sel('div',[['doppelt:','Doppelte Div.'],['lokal:rsi','Lokal RSI'],['lokal:stark','Lokal stark'],['lokal:leicht','Lokal leicht'],['lokal:hidden','Lokal hidden'],['lokal:none','Lokal keine'],['struktur:rsi','Struktur RSI'],['struktur:stark','Struktur stark'],['struktur:leicht','Struktur leicht'],['struktur:hidden','Struktur hidden'],['struktur:none','Struktur keine']],f.div)+'</th>') +
+        (ohneBottomExtras ? '' : '<th>'+sel('div',[['doppelt:','Doppelte Div.'],['lokal:rsi','Lokal RSI'],['lokal:stark','Lokal stark'],['lokal:leicht','Lokal leicht'],['lokal:hidden','Lokal hidden'],['lokal:none','Lokal keine'],['struktur:rsi','Struktur RSI'],['struktur:stark','Struktur stark'],['struktur:leicht','Struktur leicht'],['struktur:hidden','Struktur hidden'],['struktur:none','Struktur keine']],f.div)+'</th>') +
         '<th>'+sel('note',noten,f.note)+'</th>' +
         '<th>'+sel('ergebnis',[['win','Win'],['be_win','BE Win'],['be_loss','BE Loss'],['lose','Lose'],['no_entry','No Entry'],['offen','Noch nicht bewertet'],['regel_nein','nicht regelkonform'],['uhrzeit_pruefen','⏰ Uhrzeit prüfen'],['regel_klaerung','Regelkonform in Klärung'],['bestaetigung','nur Bestätigung'],['spot','Spot-Kauf']],f.ergebnis)+'</th>' +
         '<th>'+txt('notiz',f.notiz,'Suche')+'</th>' +
@@ -3894,12 +3932,12 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             (wlFvgDauerText(s) ? '<div title="Erstes Signal → Entry">⏱ '+wlFvgDauerText(s)+'</div>' : '')
           : esc(s.tf||'–'))+'</td>' +
         '<td class="wl-setup-cell">'+wlEventBadgeHtml(s)+(mtfWarnBadge ? ' '+mtfWarnBadge : '')+(setupRest ? ' <span class="muted">'+esc(setupRest)+'</span>' : ((s.eventTyp||mtfWarnBadge) ? '' : '<span class="muted">–</span>'))+'</td>' +
-        (istFvg ? '' : '<td class="muted">'+WL_PHASE_LABEL[s.marktphase || '']+(s.fearGreed != null ? '<div title="'+(s.gvz != null ? 'Gold-Angst aus dem GVZ (Gold-Volatilitätsindex) = '+s.gvz+' – Rang der letzten 12 Monate, 0 = extreme Angst (rot), 100 = Ruhe/Gier' : 'Crypto Fear &amp; Greed Index zum Signal')+'">'+(s.gvz != null ? 'Gold-F&amp;G' : 'F&amp;G')+' <b style="color:'+(s.fearGreed<=24?'var(--red)':s.fearGreed<=44?'var(--orange)':s.fearGreed<=55?'var(--muted)':'var(--green)')+'">'+s.fearGreed+'</b></div>' : '')+'</td>') +
+        (istFvg ? '' : '<td class="muted">'+WL_PHASE_LABEL[s.marktphase || '']+(!istMtf && s.fearGreed != null ? '<div title="'+(s.gvz != null ? 'Gold-Angst aus dem GVZ (Gold-Volatilitätsindex) = '+s.gvz+' – Rang der letzten 12 Monate, 0 = extreme Angst (rot), 100 = Ruhe/Gier' : 'Crypto Fear &amp; Greed Index zum Signal')+'">'+(s.gvz != null ? 'Gold-F&amp;G' : 'F&amp;G')+' <b style="color:'+(s.fearGreed<=24?'var(--red)':s.fearGreed<=44?'var(--orange)':s.fearGreed<=55?'var(--muted)':'var(--green)')+'">'+s.fearGreed+'</b></div>' : '')+'</td>') +
         (istFvg ? '' : '<td class="muted">'+
           ([s.pattern ? WL_PATTERN_LABEL[s.pattern] : '', s.candles ? WL_CANDLE_LABEL[s.candles] : '', s.pivotLevel ? WL_PIVOT_KURZ[s.pivotLevel] : '']
             .filter(Boolean).join(' · ') || '–') +
         '</td>') +
-        (istFvg ? '' : '<td class="muted">'+
+        (ohneBottomExtras ? '' : '<td class="muted">'+
           ((s.divLokal || s.divStruktur)
             ? (wlDoppelteDivergenz(s) ? '<span class="wl-div-check" title="Doppelte Divergenz (lokal + strukturell)">✓</span> ' : '') +
               'L: '+WL_DIV_KURZ[s.divLokal || '']+' · S: '+WL_DIV_KURZ[s.divStruktur || '']
@@ -3984,7 +4022,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         (anzStarterVerlust ? '<div class="stat" title="Nur Starter-Position (~0,2 %) verloren, nie per Main-Entry vergrößert - zählt nicht als normaler Verlust"><div class="v pnl-orange">'+anzStarterVerlust+'</div><div class="l">Starter-Verlust</div></div>' : '') +
         '<div class="stat"><div class="v" style="color:var(--accent)">'+anzNoEntry+'</div><div class="l">No Entry</div></div>' +
         ((istEma50Retest || istFvg) ? '' : '<div class="stat"><div class="v" style="color:var(--accent)">'+anzLevelGebrochenGehalten+'</div><div class="l">Level gebrochen, aber gehalten<br><span style="opacity:.7">'+anzBruchMin+' minimal · '+anzBruchDeutl+' deutlich</span></div></div>') +
-        ((istEma50Retest || istFvg) ? '' : '<div class="stat"><div class="v" style="color:var(--green)">'+anzGuterSpotKauf+'</div><div class="l">💰 Guter Spot-Kauf</div></div>') +
+        ((istEma50Retest || ohneBottomExtras) ? '' : '<div class="stat"><div class="v" style="color:var(--green)">'+anzGuterSpotKauf+'</div><div class="l">💰 Guter Spot-Kauf</div></div>') +
         '<div class="stat"><div class="v" style="color:var(--purple)">'+anzTripleBottom+'</div><div class="l">🔱 Triple Bottom</div></div>' +
         '<div class="stat"><div class="v" style="color:var(--accent)">'+anzQuadBottom+'</div><div class="l">4️⃣ Quadruple Bottom</div></div>' +
         (zielTageListe.length ? '<div class="stat" title="Durchschnitt über '+zielTageListe.length+' Trades mit eingetragenem Ziel-Datum (Median: '+zielTageMedian+' Tage)"><div class="v">'+zielTageSchnitt+'</div><div class="l">⏱ Ø Tage bis Ziel/3R</div></div>' : '') +
@@ -3994,7 +4032,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       '<div class="wl-toolbar">' +
         '<span class="muted">🔍 Ziehen zum Hineinzoomen · Doppelklick zum Zurücksetzen</span>' +
         (zoomAktiv ? '<button type="button" class="btn ghost" id="wlZoomReset'+SFX+'">Zoom zurücksetzen</button>' : '') +
-        '<label class="wl-check wl-fng-toggle" style="margin-left:auto'+(istFvg ? ';visibility:hidden' : '')+'" title="Crypto Fear &amp; Greed Index als farbige Linie (0-100) über den Chart legen"><input type="checkbox" id="wlFngToggle'+SFX+'"'+(wlFngAn?' checked':'')+'> Fear &amp; Greed Index</label>' +
+        '<label class="wl-check wl-fng-toggle" style="margin-left:auto'+(ohneBottomExtras ? ';visibility:hidden' : '')+'" title="Crypto Fear &amp; Greed Index als farbige Linie (0-100) über den Chart legen"><input type="checkbox" id="wlFngToggle'+SFX+'"'+(wlFngAn?' checked':'')+'> Fear &amp; Greed Index</label>' +
         '<div class="wl-chart-modus" style="margin-left:0">' +
           '<button type="button" class="'+(wlKurveAn.btc?'wl-chart-modus-aktiv':'')+'" data-kurve="btc" title="Ein-/ausblenden – mehrere gleichzeitig möglich">Bitcoin</button>' +
           '<button type="button" class="'+(wlKurveAn.idx?'wl-chart-modus-aktiv':'')+'" data-kurve="idx" title="Ein-/ausblenden – mehrere gleichzeitig möglich">S&P 500 / NASDAQ 100</button>' +
@@ -4061,7 +4099,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             '<th class="wl-sortable" data-sort="date">Datum'+(sortSpalte==='date'?(sortRichtung==='asc'?' ▲':' ▼'):'')+'</th>' +
             '<th>Trade</th>' +
             '<th class="wl-sortable" data-sort="asset">Asset'+(sortSpalte==='asset'?(sortRichtung==='asc'?' ▲':' ▼'):'')+'</th>' +
-            '<th>TF</th><th>Setup</th>'+(istFvg ? '' : '<th>Phase</th><th>Pattern</th>')+(istFvg ? '' : '<th>Divergenz</th>') +
+            '<th>TF</th><th>Setup</th>'+(istFvg ? '' : '<th>Phase</th><th>Pattern</th>')+(ohneBottomExtras ? '' : '<th>Divergenz</th>') +
             '<th>Note</th><th>Ergebnis</th><th>Notiz</th><th></th>' +
           '</tr>' + wlFilterZeileHtml(alleSignale) + '</thead>' +
           '<tbody>'+tabelle+'</tbody>' +
