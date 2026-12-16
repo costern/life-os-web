@@ -1076,3 +1076,5 @@ a { color:var(--accent); }
 .wl-mtf-zeile label.wl-check{flex-direction:row;align-items:center;padding-bottom:6px}
 .wl-mtf-zeile .wle-mtflevel{width:100px}
 .wl-mtf-info{font-size:12px;margin-top:6px}
+
+.wl-mtf-hinweis{font-size:11px;padding-bottom:7px}

@@ -3640,9 +3640,11 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       const zeilen = WL_MTF_TFS.map(tf => { const e = sig.find(x => x.tf === tf) || {};
         return '<div class="wl-mtf-zeile" data-tf="'+tf+'"><b class="wl-mtf-tf">'+tf+'</b>' +
           '<label title="A = tiefstes Boden-Level, B = höher, C = noch höher. Gleicher Buchstabe = gleiches Level.">Level'+auswahlHtml('wle-mtflevel', [['','–'],['A','A (tiefstes)'],['B','B'],['C','C']], ['A','B','C'].includes(e.level) ? e.level : '')+'</label>' +
+          // 15m: kein eigenes Signal (Colin bekommt erst beim 15m+30m-Combo eine Meldung) - nur das Level zaehlt
+          (tf === '15m' ? '<span class="muted wl-mtf-hinweis">nur Level – Signal kommt erst mit 30m</span>' :
           '<label>Uhrzeit<input type="time" class="wle-mtfzeit" value="'+esc(e.zeit||'')+'"></label>' +
           '<label>Status'+auswahlHtml('wle-mtfstatus', st, e.status||'')+'</label>' +
-          '<label class="wl-check" title="Früheinstieg möglich, z.B. weil das Signal schon sichtbar, aber noch nicht bestätigt war"><input type="checkbox" class="wle-mtffrueh"'+(e.frueh?' checked':'')+'> Früh-Entry möglich</label>' +
+          '<label class="wl-check" title="Früheinstieg möglich, z.B. weil das Signal schon sichtbar, aber noch nicht bestätigt war"><input type="checkbox" class="wle-mtffrueh"'+(e.frueh?' checked':'')+'> Früh-Entry möglich</label>') +
         '</div>'; }).join('');
       return '<div class="wl-fvg-panel wl-mtf-panel"><div class="wl-fvg-karte"><div class="wl-fvg-titel">Timeframes (15m · 30m · 1H)</div>'+zeilen +
         '<div class="wl-mtf-info muted">'+wlMtfLevelInfo(sig)+'</div></div>' +
@@ -3659,8 +3661,8 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       (sig||[]).forEach(e => { if (['A','B','C'].includes(e.level)) (gruppen[e.level] = gruppen[e.level] || []).push(e.tf); });
       const teile = Object.keys(gruppen).sort().map(k => k+': '+gruppen[k].join(' + '));
       const alleGleich = Object.keys(gruppen).length === 1 && gruppen[Object.keys(gruppen)[0]].length === 3;
-      const best = (sig||[]).filter(x => x.status === 'bestaetigt').length;
-      return 'Level: <b>'+(teile.length ? (alleGleich ? 'alle 3 auf gleichem Level' : teile.join(' · ')) : '–')+'</b> · bestätigt: <b>'+best+'/3</b> <span title="A = tiefstes Level, B/C = höher">ⓘ A = tiefstes</span>';
+      const best = (sig||[]).filter(x => x.tf !== '15m' && x.status === 'bestaetigt').length;
+      return 'Level: <b>'+(teile.length ? (alleGleich ? 'alle 3 auf gleichem Level' : teile.join(' · ')) : '–')+'</b> · bestätigt: <b>'+best+'/2</b> <span title="A = tiefstes Level, B/C = höher">ⓘ A = tiefstes</span>';
     }
     function wlMtfDauern(s){
       const zeiten = (Array.isArray(s.mtfSignale) ? s.mtfSignale : []).filter(x => x.zeit).map(x => x.zeit).sort();
@@ -3673,8 +3675,9 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       if (!scope.querySelector('.wl-mtf-zeile')) return {};
       const liste = [...scope.querySelectorAll('.wl-mtf-zeile')].map(z => {
         const level = z.querySelector('.wle-mtflevel').value || null;
-        return { tf: z.dataset.tf, level, zeit: z.querySelector('.wle-mtfzeit').value || null,
-          status: z.querySelector('.wle-mtfstatus').value || null, frueh: z.querySelector('.wle-mtffrueh').checked };
+        const q = c => z.querySelector(c);
+        return { tf: z.dataset.tf, level, zeit: q('.wle-mtfzeit') ? (q('.wle-mtfzeit').value || null) : null,
+          status: q('.wle-mtfstatus') ? (q('.wle-mtfstatus').value || null) : null, frueh: q('.wle-mtffrueh') ? q('.wle-mtffrueh').checked : false };
       }).filter(e => e.level != null || e.zeit || e.status || e.frueh);
       const ez = scope.querySelector('.wl-mtf-panel .wle-entryzeit'), xz = scope.querySelector('.wl-mtf-panel .wle-exitzeit');
       const eo = scope.querySelector('.wl-mtf-panel .wle-entryorder');
