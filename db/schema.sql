@@ -499,3 +499,6 @@ ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS level_bruch TEXT;
 
 -- mtf_signale: MTF-Bottoms (15m/30m/1H) je Timeframe {tf, level, zeit, status, frueh}
 ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS mtf_signale JSONB;
+
+-- entry_order: wie der Entry ausgefuehrt wurde ('limit' | 'market')
+ALTER TABLE watchlist_signals ADD COLUMN IF NOT EXISTS entry_order TEXT;

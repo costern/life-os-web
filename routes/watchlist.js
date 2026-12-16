@@ -207,6 +207,7 @@ function rowOutBasis(r, fng) {
     levelGruppe: r.level_gruppe || null,
     fvgSignale: Array.isArray(r.fvg_signale) ? r.fvg_signale : [],
     mtfSignale: Array.isArray(r.mtf_signale) ? r.mtf_signale : [],
+    entryOrder: r.entry_order || null,
     entryZeit: r.entry_zeit || null,
     exitZeit: r.exit_zeit || null,
     slTf: r.sl_tf || null,
@@ -321,7 +322,7 @@ router.patch('/:id', async (req, res) => {
                             ['spotKaufPreis','spot_kauf_preis'],
                             ['fearGreed','fear_greed'],
                             ['signalRolle','signal_rolle'],['fruehEntryMoeglich','frueh_entry_moeglich'],['fruehEntryErgebnis','frueh_entry_ergebnis'],
-                            ['zielText','ziel_text'],['fvgSignale','fvg_signale'],['entryZeit','entry_zeit'],['exitZeit','exit_zeit'],['slTf','sl_tf'],['vektorTfs','vektor_tfs'],['rr','rr'],['boden1h','boden_1h'],['levelGruppe','level_gruppe'],['levelBruch','level_bruch'],['mtfSignale','mtf_signale']]) {
+                            ['zielText','ziel_text'],['fvgSignale','fvg_signale'],['entryZeit','entry_zeit'],['exitZeit','exit_zeit'],['slTf','sl_tf'],['vektorTfs','vektor_tfs'],['rr','rr'],['boden1h','boden_1h'],['levelGruppe','level_gruppe'],['levelBruch','level_bruch'],['mtfSignale','mtf_signale'],['entryOrder','entry_order']]) {
     if (b[key] === undefined) continue;
     let wert = b[key];
     if (key === 'status') wert = STATI.has(wert) ? wert : null;
@@ -354,6 +355,7 @@ router.patch('/:id', async (req, res) => {
         .map(x => ({ tf: x.tf, zeit: /^\d{2}:\d{2}$/.test(String(x.zeit || '')) ? x.zeit : null }));
       wert = liste.length ? JSON.stringify(liste) : null;
     }
+    else if (key === 'entryOrder') wert = ['limit', 'market'].includes(wert) ? wert : null;
     else if (key === 'mtfSignale') {
       const TFS = ['15m', '30m', '1H'], ST = ['bestaetigt', 'sichtbar', 'kam_nicht'];
       const liste = (Array.isArray(wert) ? wert : []).filter(x => x && TFS.includes(x.tf)).map(x => {
