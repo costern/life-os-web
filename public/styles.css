@@ -1068,7 +1068,7 @@ a { color:var(--accent); }
   padding:0;margin:0;resize:none;overflow:hidden}
 
 /* MTF-Bottoms-Panel (15m/30m/1H) */
-.wl-mtf-panel .wl-fvg-karte{flex:1 1 100%}
+.wl-mtf-panel .wl-fvg-karte{flex:1 1 380px}
 .wl-mtf-zeile{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .wl-mtf-zeile:last-of-type{border-bottom:0}
 .wl-mtf-tf{width:38px;padding-bottom:6px}

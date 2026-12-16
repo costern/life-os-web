@@ -3645,7 +3645,12 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           '<label class="wl-check" title="Früheinstieg möglich, z.B. weil das Signal schon sichtbar, aber noch nicht bestätigt war"><input type="checkbox" class="wle-mtffrueh"'+(e.frueh?' checked':'')+'> Früh-Entry möglich</label>' +
         '</div>'; }).join('');
       return '<div class="wl-fvg-panel wl-mtf-panel"><div class="wl-fvg-karte"><div class="wl-fvg-titel">Timeframes (15m · 30m · 1H)</div>'+zeilen +
-        '<div class="wl-mtf-info muted">'+wlMtfLevelInfo(sig)+'</div></div></div>';
+        '<div class="wl-mtf-info muted">'+wlMtfLevelInfo(sig)+'</div></div>' +
+        (() => { const d = wlMtfDauern(s); return '<div class="wl-fvg-karte wl-fvg-ablauf"><div class="wl-fvg-titel">Ablauf</div>' +
+          '<label>Entry-Zeitpunkt<input type="datetime-local" class="wle-entryzeit" value="'+esc(s.entryZeit||'')+'"></label>' +
+          '<label title="Wann ist der Trade in Take-Profit, Stop-Loss oder Break-even gelaufen?">Exit-Zeitpunkt (TP / SL / BE)<input type="datetime-local" class="wle-exitzeit" value="'+esc(s.exitZeit||'')+'"></label>' +
+          '<div class="wl-fvg-dauer">⏱ Erstes Signal → Entry: <b>'+(d.bisEntry || '–')+'</b><br>⏱ Entry → Exit: <b>'+(d.tradeDauer || '–')+'</b></div></div>'; })() +
+      '</div>';
     }
     // Level-Gruppen A/B/C (A = tiefstes Level): welche Timeframes lagen auf demselben Level?
     function wlMtfLevelInfo(sig){
@@ -3656,6 +3661,13 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       const best = (sig||[]).filter(x => x.status === 'bestaetigt').length;
       return 'Level: <b>'+(teile.length ? (alleGleich ? 'alle 3 auf gleichem Level' : teile.join(' · ')) : '–')+'</b> · bestätigt: <b>'+best+'/3</b> <span title="A = tiefstes Level, B/C = höher">ⓘ A = tiefstes</span>';
     }
+    function wlMtfDauern(s){
+      const zeiten = (Array.isArray(s.mtfSignale) ? s.mtfSignale : []).filter(x => x.zeit).map(x => x.zeit).sort();
+      const diff = (a, b) => { const m = (new Date(b) - new Date(a)) / 60000; return isFinite(m) && m >= 0 ? Math.round(m) : null; };
+      const m1 = (zeiten.length && s.entryZeit && s.date) ? diff(s.date+'T'+zeiten[0], s.entryZeit) : null;
+      const m2 = (s.entryZeit && s.exitZeit) ? diff(s.entryZeit, s.exitZeit) : null;
+      return { bisEntry: wlMinutenText(m1), tradeDauer: wlMinutenText(m2) };
+    }
     function wlMtfAuslesen(scope){
       if (!scope.querySelector('.wl-mtf-zeile')) return {};
       const liste = [...scope.querySelectorAll('.wl-mtf-zeile')].map(z => {
@@ -3663,7 +3675,8 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         return { tf: z.dataset.tf, level, zeit: z.querySelector('.wle-mtfzeit').value || null,
           status: z.querySelector('.wle-mtfstatus').value || null, frueh: z.querySelector('.wle-mtffrueh').checked };
       }).filter(e => e.level != null || e.zeit || e.status || e.frueh);
-      return { mtfSignale: liste };
+      const ez = scope.querySelector('.wl-mtf-panel .wle-entryzeit'), xz = scope.querySelector('.wl-mtf-panel .wle-exitzeit');
+      return { mtfSignale: liste, entryZeit: ez ? (ez.value || null) : undefined, exitZeit: xz ? (xz.value || null) : undefined };
     }
     function wlFvgPanelHtml(s){
       const sig = Array.isArray(s.fvgSignale) ? s.fvgSignale : [];
