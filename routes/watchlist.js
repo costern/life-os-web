@@ -357,8 +357,7 @@ router.patch('/:id', async (req, res) => {
     else if (key === 'mtfSignale') {
       const TFS = ['15m', '30m', '1H'], ST = ['bestaetigt', 'sichtbar', 'kam_nicht'];
       const liste = (Array.isArray(wert) ? wert : []).filter(x => x && TFS.includes(x.tf)).map(x => {
-        const lv = parseFloat(String(x.level ?? '').replace(',', '.'));
-        return { tf: x.tf, level: isFinite(lv) ? lv : null, zeit: /^\d{2}:\d{2}$/.test(String(x.zeit || '')) ? x.zeit : null,
+        return { tf: x.tf, level: ['A', 'B', 'C'].includes(x.level) ? x.level : null, zeit: /^\d{2}:\d{2}$/.test(String(x.zeit || '')) ? x.zeit : null,
           status: ST.includes(x.status) ? x.status : null, frueh: !!x.frueh };
       });
       wert = liste.length ? JSON.stringify(liste) : null;

@@ -3639,7 +3639,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       const st = [['','–'],['bestaetigt','bestätigt'],['sichtbar','sichtbar, noch nicht bestätigt'],['kam_nicht','kam nicht']];
       const zeilen = WL_MTF_TFS.map(tf => { const e = sig.find(x => x.tf === tf) || {};
         return '<div class="wl-mtf-zeile" data-tf="'+tf+'"><b class="wl-mtf-tf">'+tf+'</b>' +
-          '<label>Level (Boden)<input type="text" inputmode="decimal" class="wle-mtflevel" value="'+esc(e.level != null ? String(e.level) : '')+'" placeholder="z.B. 21450"></label>' +
+          '<label title="A = tiefstes Boden-Level, B = höher, C = noch höher. Gleicher Buchstabe = gleiches Level.">Level'+auswahlHtml('wle-mtflevel', [['','–'],['A','A (tiefstes)'],['B','B'],['C','C']], ['A','B','C'].includes(e.level) ? e.level : '')+'</label>' +
           '<label>Uhrzeit<input type="time" class="wle-mtfzeit" value="'+esc(e.zeit||'')+'"></label>' +
           '<label>Status'+auswahlHtml('wle-mtfstatus', st, e.status||'')+'</label>' +
           '<label class="wl-check" title="Früheinstieg möglich, z.B. weil das Signal schon sichtbar, aber noch nicht bestätigt war"><input type="checkbox" class="wle-mtffrueh"'+(e.frueh?' checked':'')+'> Früh-Entry möglich</label>' +
@@ -3647,20 +3647,20 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       return '<div class="wl-fvg-panel wl-mtf-panel"><div class="wl-fvg-karte"><div class="wl-fvg-titel">Timeframes (15m · 30m · 1H)</div>'+zeilen +
         '<div class="wl-mtf-info muted">'+wlMtfLevelInfo(sig)+'</div></div></div>';
     }
-    // Abstand der Boden-Level zwischen den Timeframes in % (0 = exakt gleiches Level)
+    // Level-Gruppen A/B/C (A = tiefstes Level): welche Timeframes lagen auf demselben Level?
     function wlMtfLevelInfo(sig){
-      const lv = tf => { const e = (sig||[]).find(x => x.tf === tf); return e && e.level != null && isFinite(e.level) ? Number(e.level) : null; };
-      const d = (a, b) => (a != null && b != null && a) ? ((b - a) / a * 100) : null;
-      const f = x => x == null ? '–' : (Math.abs(x) < 0.005 ? 'gleiches Level' : (x > 0 ? '+' : '')+x.toFixed(2).replace('.', ',')+' %');
+      const gruppen = {};
+      (sig||[]).forEach(e => { if (['A','B','C'].includes(e.level)) (gruppen[e.level] = gruppen[e.level] || []).push(e.tf); });
+      const teile = Object.keys(gruppen).sort().map(k => k+': '+gruppen[k].join(' + '));
+      const alleGleich = Object.keys(gruppen).length === 1 && gruppen[Object.keys(gruppen)[0]].length === 3;
       const best = (sig||[]).filter(x => x.status === 'bestaetigt').length;
-      return 'Level-Abstand 15m→30m: <b>'+f(d(lv('15m'), lv('30m')))+'</b> · 30m→1H: <b>'+f(d(lv('30m'), lv('1H')))+'</b> · bestätigt: <b>'+best+'/3</b>';
+      return 'Level: <b>'+(teile.length ? (alleGleich ? 'alle 3 auf gleichem Level' : teile.join(' · ')) : '–')+'</b> · bestätigt: <b>'+best+'/3</b> <span title="A = tiefstes Level, B/C = höher">ⓘ A = tiefstes</span>';
     }
     function wlMtfAuslesen(scope){
       if (!scope.querySelector('.wl-mtf-zeile')) return {};
       const liste = [...scope.querySelectorAll('.wl-mtf-zeile')].map(z => {
-        const lvRoh = z.querySelector('.wle-mtflevel').value.trim().replace(/\s/g, '').replace(',', '.');
-        const level = lvRoh === '' ? null : parseFloat(lvRoh);
-        return { tf: z.dataset.tf, level: isFinite(level) ? level : null, zeit: z.querySelector('.wle-mtfzeit').value || null,
+        const level = z.querySelector('.wle-mtflevel').value || null;
+        return { tf: z.dataset.tf, level, zeit: z.querySelector('.wle-mtfzeit').value || null,
           status: z.querySelector('.wle-mtfstatus').value || null, frueh: z.querySelector('.wle-mtffrueh').checked };
       }).filter(e => e.level != null || e.zeit || e.status || e.frueh);
       return { mtfSignale: liste };

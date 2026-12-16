@@ -1074,5 +1074,5 @@ a { color:var(--accent); }
 .wl-mtf-tf{width:38px;padding-bottom:6px}
 .wl-mtf-zeile label{display:flex;flex-direction:column;font-size:11px;gap:2px}
 .wl-mtf-zeile label.wl-check{flex-direction:row;align-items:center;padding-bottom:6px}
-.wl-mtf-zeile .wle-mtflevel{width:110px}
+.wl-mtf-zeile .wle-mtflevel{width:100px}
 .wl-mtf-info{font-size:12px;margin-top:6px}
