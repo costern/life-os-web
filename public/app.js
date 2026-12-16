@@ -3678,7 +3678,9 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       }).filter(e => e.level != null || e.zeit || e.status || e.frueh);
       const ez = scope.querySelector('.wl-mtf-panel .wle-entryzeit'), xz = scope.querySelector('.wl-mtf-panel .wle-exitzeit');
       const eo = scope.querySelector('.wl-mtf-panel .wle-entryorder');
-      return { mtfSignale: liste, entryZeit: ez ? (ez.value || null) : undefined, exitZeit: xz ? (xz.value || null) : undefined, entryOrder: eo ? eo.value : undefined };
+      // Timeframe-Text fuer Tabelle/Filter automatisch aus dem Panel (alle TFs ausser "kam nicht")
+      const tfAuto = liste.filter(e => e.status !== 'kam_nicht' && (e.zeit || e.status || e.level)).map(e => e.tf).join(' + ');
+      return { mtfSignale: liste, ...(tfAuto ? { tf: tfAuto } : {}), entryZeit: ez ? (ez.value || null) : undefined, exitZeit: xz ? (xz.value || null) : undefined, entryOrder: eo ? eo.value : undefined };
     }
     function wlFvgPanelHtml(s){
       const sig = Array.isArray(s.fvgSignale) ? s.fvgSignale : [];
@@ -3812,9 +3814,9 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             '<input type="time" class="wle-uhrzeit" value="'+esc(s.uhrzeit||'')+'"></label>' +
           // Bei Signalen eines Trades steht das Asset oben in der Trade-Gesamtansicht (gilt fuer alle)
           (nurSignal ? '' : '<label class="wl-detail-kurz" style="width:100px">Asset<input type="text" class="wle-asset" value="'+esc(s.asset)+'" placeholder="z.B. BTC"></label>') +
-          (istFvg ? ''
+          (ohneBottomExtras ? ''
             : '<label class="wl-detail-kurz" style="width:80px">Timeframe(s)<input type="text" class="wle-tf" value="'+esc(s.tf||'')+'" placeholder="z.B. 1D + 3D"></label>') +
-          (istFvg ? '' : '<label class="wl-detail-kurz wle-boden1h-wrap" style="width:120px"'+(/\b4H\b/i.test(s.tf||'')?'':' hidden')+' title="Nur bei 4H-Signalen: Gab es zusätzlich einen Boden auf dem 1H-Timeframe?">1H-Boden auch?'+auswahlHtml('wle-boden1h', [['','–'],['ja','Ja, 1H-Boden'],['nein','Nein']], s.boden1h)+'</label>') +
+          (ohneBottomExtras ? '' : '<label class="wl-detail-kurz wle-boden1h-wrap" style="width:120px"'+(/\b4H\b/i.test(s.tf||'')?'':' hidden')+' title="Nur bei 4H-Signalen: Gab es zusätzlich einen Boden auf dem 1H-Timeframe?">1H-Boden auch?'+auswahlHtml('wle-boden1h', [['','–'],['ja','Ja, 1H-Boden'],['nein','Nein']], s.boden1h)+'</label>') +
           (nurSignal ? '' : wlTradeFelderHtml(s)) +
           (nurSignal ? '<label class="wl-detail-kurz" style="width:120px">Rolle im Trade <span class="wl-info" tabindex="0" data-tip="Vorsignal: kam vor dem Entry, Regeln noch nicht erfüllt – kein Trade. Starter (~0,2 %, Limit-Order): NUR wenn der Boden auf dem NÄCHSTHÖHEREN Timeframe (z.B. 3D/1W) schon sichtbar ist bzw. sich klar abzeichnet, plus sehr sauberer Boden an einem Swing-Tief (12H + 1D gleichzeitig = 1 TF). Kommt der höhere TF nie, zählt ein Verlust nur als Starter-Verlust. Main-Entry: zweiter echter TF bestätigt – hier auf volle Größe. Bestätigung: kam erst nach dem Entry dazu.">!</span>'+auswahlHtml('wle-rolle', [['','–'],['vorsignal','Vorsignal'],['starter','Starter (0,2 %)'],['entry','Main-Entry'],['bestaetigung','Bestätigung (nach Entry)']], s.signalRolle)+'</label>' : '') +
           ((istEma50Retest || istFvg) ? '' : '<label class="wl-detail-kurz" style="width:110px">Event'+auswahlHtml('wle-event', [['','–'],['single','Quick Bottom'],['double','Double Bottom'],['triple','Triple Bottom'],['quadruple','Quadruple Bottom']], s.eventTyp)+'</label>') +
@@ -3825,7 +3827,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           (ohneBottomExtras ? '' : '<label>Divergenz strukturell'+auswahlHtml('wle-divstruktur', [['','–'],['leicht','Leichte RSI Div.'],['rsi','RSI Div.'],['stark','Starke RSI Div.'],['none','No Div.'],['hidden','RSI Hidden Div.']], s.divStruktur)+'</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label>Pivot-Level'+auswahlHtml('wle-pivot', [['','–'],['exakt','Exakt gleiches Level (auf den Pip genau)'],['perfekt','Perfektes Level'],['nicht_perfekt','Leicht abweichendes Level'],['zu_weit_abweichend','Zu weit abweichendes Level']], s.pivotLevel)+'</label>') +
           '<label class="wl-detail-kurz" style="width:56px" title="Note DIESES Signals: A = gut genug für einen Trade (Position/Versuch), B = zu dem Zeitpunkt nicht gut genug">Note'+auswahlHtml('wle-notesig', [['','–']].concat(WL_NOTEN.map(n => [n, n])), s.note)+'</label>' +
-          (istFvg ? '' : '<label class="wl-detail-kurz" style="width:78px" title="MTF aus Sicht DIESES Signals: wie viele Timeframes waren zu dem Zeitpunkt bestätigt bzw. schon absehbar? (12H + 1D zählen als einer)">MTF'+auswahlHtml('wle-mtfsig', [['','–'],['1','Only 1 TF'],['2','2 TF (Achtung: 12H, 1D)'],['4','2 TF'],['3','3 TF']], s.mtf ? String(s.mtf) : '')+'</label>') +
+          (ohneBottomExtras ? '' : '<label class="wl-detail-kurz" style="width:78px" title="MTF aus Sicht DIESES Signals: wie viele Timeframes waren zu dem Zeitpunkt bestätigt bzw. schon absehbar? (12H + 1D zählen als einer)">MTF'+auswahlHtml('wle-mtfsig', [['','–'],['1','Only 1 TF'],['2','2 TF (Achtung: 12H, 1D)'],['4','2 TF'],['3','3 TF']], s.mtf ? String(s.mtf) : '')+'</label>') +
           ((istEma50Retest || ohneBottomExtras) ? '' : '<label class="wl-detail-kurz" style="width:70px" title="Pivot-Level über die Timeframes: Signale dieses Trades mit dem GLEICHEN Buchstaben liegen auf demselben Level (z.B. 1D = A, 3D = A, 1W = B). Bei nur einem Signal leer lassen.">Level'+auswahlHtml('wle-levelgruppe', [['','–'],['A','A'],['B','B'],['C','C'],['D','D']], s.levelGruppe)+'</label>') +
           ((istEma50Retest || istFvg) ? '' : '<label>Form'+auswahlHtml('wle-form', s.form === 'bogen_unsauber' ? WL_FORM_OPTIONEN.concat([['bogen_unsauber','Bogen unsauber (alt – bitte neu zuordnen)']]) : WL_FORM_OPTIONEN, s.form)+'</label>') +
           ((istEma50Retest || ohneBottomExtras) ? '' : '<label title="Strukturell unterschiedliche Boden-Arten, v.a. im 1W/1M-Chart: Basisboden = lange Seitwaerts-Akkumulation auf gleichem Level ueber viele Wochen/Monate; W-Pattern = kompakter, scharfer Doppelboden ueber wenige Kerzen">Boden-Typ'+auswahlHtml('wle-bodentyp', [['','–'],['basisboden','Basisboden'],['w_pattern','W-Pattern']], s.bodenTyp)+'</label>') +
