@@ -3644,7 +3644,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
           (tf === '15m' ? '<span class="muted wl-mtf-hinweis">nur Level – Signal kommt erst mit 30m</span>' :
           '<label>Uhrzeit<input type="time" class="wle-mtfzeit" value="'+esc(e.zeit||'')+'"></label>' +
           '<label>Status'+auswahlHtml('wle-mtfstatus', st, e.status||'')+'</label>' +
-          '<label class="wl-check" title="Früheinstieg möglich, z.B. weil das Signal schon sichtbar, aber noch nicht bestätigt war"><input type="checkbox" class="wle-mtffrueh"'+(e.frueh?' checked':'')+'> Früh-Entry möglich</label>') +
+          (tf === '1H' ? '<label class="wl-check" title="Entry schon beim 15m+30m-Signal möglich, während die 1H-Kerze den Boden schon zeigt, aber noch nicht geschlossen ist"><input type="checkbox" class="wle-mtffrueh"'+(e.frueh?' checked':'')+'> Früh-Entry möglich (1H sichtbar, noch nicht bestätigt)</label>' : '')) +
         '</div>'; }).join('');
       return '<div class="wl-fvg-panel wl-mtf-panel"><div class="wl-fvg-karte"><div class="wl-fvg-titel">Timeframes (15m · 30m · 1H)</div>'+zeilen +
         '<div class="wl-mtf-info muted">'+wlMtfLevelInfo(sig)+'</div></div>' +
