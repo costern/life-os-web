@@ -3768,7 +3768,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
       return '' +
           '<label class="wl-detail-kurz" style="width:100px">Ergebnis<select class="wle-status">'+statusOptionsHtml(st)+'</select></label>' +
           '<label class="wl-detail-kurz" style="width:100px" title="Unabhaengig vom Ergebnis: hat das Setup zum Zeitpunkt des Signals die eigenen Entry-Kriterien erfuellt (MTF-Konfluenz, Multi-Asset, sauberes Pattern)?">Regelkonform'+auswahlHtml('wle-regelkonform', [['','–'],['ja','Ja'],['nein','Nein'],['klaerung','In Klärung']], s.regelkonform === true ? 'ja' : (s.regelkonform === false ? 'nein' : (s.regelkonformKlaerung ? 'klaerung' : '')))+'</label>' +
-          (istFvg ? '' : '<label class="wl-detail-kurz" style="width:90px">Marktphase'+auswahlHtml('wle-phase', [['','–'],['uptrend','Uptrend'],['downtrend','Downtrend'],['ranging','Range']], s.marktphase)+'</label>') +
+          (ohneBottomExtras ? '' : '<label class="wl-detail-kurz" style="width:90px">Marktphase'+auswahlHtml('wle-phase', [['','–'],['uptrend','Uptrend'],['downtrend','Downtrend'],['ranging','Range']], s.marktphase)+'</label>') +
           (istFvg ? '<label class="wl-detail-kurz" style="width:90px" title="Geplantes Risk:Reward – Minimum 3R, z.B. 4 bei gutem Take-Profit-Ziel">R:R'+'<input type="text" inputmode="decimal" class="wle-rr" value="'+(s.rr != null ? String(s.rr).replace('.', ',') : '')+'" placeholder="z.B. 4"'+(s.rr != null && s.rr < 3 ? ' style="border-color:var(--red)" title="Unter 3R – Mindestregel verletzt"' : '')+'></label>' : '') +
           '<label title="Wie wäre der Einstieg gelaufen? „Limit nicht gefüllt“ umfasst auch: R:R war direkt zu schlecht, deshalb Limit gesetzt, das nie gefüllt wurde.">Entry'+auswahlHtml('wle-entrysim', [['','–'],
             ['direkter_entry','Direkter Entry'],['limit_theoretisch_gefuellt','Limit gefüllt'],
@@ -3906,7 +3906,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
         '<th><input type="text" class="wl-colfilter" id="wlAssetFilter'+SFX+'" placeholder="z.B. Gold, BTC" autocomplete="off" value="'+esc(wlAssetFilter)+'"></th>' +
         '<th>'+sel('tf',tfs,f.tf)+'</th>' +
         '<th>'+sel('setup',[['quick','Quick'],['double','Double'],['triple','Triple'],['quadruple','Quadruple'],['mtf1','Only 1 TF'],['mtf2','2 TF (12H+1D)'],['mtf4','MTF 2'],['mtf3','MTF 3'],['multi','Multi-Asset'],['bogen','Bogen'],['bottom','Bottom']],f.setup)+'</th>' +
-        (istFvg ? '' : '<th>'+sel('phase',[['uptrend','Uptrend'],['downtrend','Downtrend'],['ranging','Range']],f.phase)+'</th>') +
+        (ohneBottomExtras ? '' : '<th>'+sel('phase',[['uptrend','Uptrend'],['downtrend','Downtrend'],['ranging','Range']],f.phase)+'</th>') +
         (istFvg ? '' : '<th>'+sel('pattern',[['pattern:clean','clean'],['pattern:valid','valid'],['pattern:choppy','choppy'],['candles:mini','Mini Candles'],['candles:gap','Gap Candles'],['candles:decent','Decent Candles'],['candles:choppy','Choppy Candles'],['pivot:exakt','Pivot exakt'],['pivot:perfekt','Pivot perfekt'],['pivot:nicht_perfekt','Pivot abweichend'],['pivot:zu_weit_abweichend','Pivot zu weit']],f.pattern)+'</th>') +
         (ohneBottomExtras ? '' : '<th>'+sel('div',[['doppelt:','Doppelte Div.'],['lokal:rsi','Lokal RSI'],['lokal:stark','Lokal stark'],['lokal:leicht','Lokal leicht'],['lokal:hidden','Lokal hidden'],['lokal:none','Lokal keine'],['struktur:rsi','Struktur RSI'],['struktur:stark','Struktur stark'],['struktur:leicht','Struktur leicht'],['struktur:hidden','Struktur hidden'],['struktur:none','Struktur keine']],f.div)+'</th>') +
         '<th>'+sel('note',noten,f.note)+'</th>' +
@@ -3947,7 +3947,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             (wlFvgDauerText(s) ? '<div title="Erstes Signal → Entry">⏱ '+wlFvgDauerText(s)+'</div>' : '')
           : esc(s.tf||'–'))+'</td>' +
         '<td class="wl-setup-cell">'+wlEventBadgeHtml(s)+(mtfWarnBadge ? ' '+mtfWarnBadge : '')+(setupRest ? ' <span class="muted">'+esc(setupRest)+'</span>' : ((s.eventTyp||mtfWarnBadge) ? '' : '<span class="muted">–</span>'))+'</td>' +
-        (istFvg ? '' : '<td class="muted">'+WL_PHASE_LABEL[s.marktphase || '']+(!istMtf && s.fearGreed != null ? '<div title="'+(s.gvz != null ? 'Gold-Angst aus dem GVZ (Gold-Volatilitätsindex) = '+s.gvz+' – Rang der letzten 12 Monate, 0 = extreme Angst (rot), 100 = Ruhe/Gier' : 'Crypto Fear &amp; Greed Index zum Signal')+'">'+(s.gvz != null ? 'Gold-F&amp;G' : 'F&amp;G')+' <b style="color:'+(s.fearGreed<=24?'var(--red)':s.fearGreed<=44?'var(--orange)':s.fearGreed<=55?'var(--muted)':'var(--green)')+'">'+s.fearGreed+'</b></div>' : '')+'</td>') +
+        (ohneBottomExtras ? '' : '<td class="muted">'+WL_PHASE_LABEL[s.marktphase || '']+(!istMtf && s.fearGreed != null ? '<div title="'+(s.gvz != null ? 'Gold-Angst aus dem GVZ (Gold-Volatilitätsindex) = '+s.gvz+' – Rang der letzten 12 Monate, 0 = extreme Angst (rot), 100 = Ruhe/Gier' : 'Crypto Fear &amp; Greed Index zum Signal')+'">'+(s.gvz != null ? 'Gold-F&amp;G' : 'F&amp;G')+' <b style="color:'+(s.fearGreed<=24?'var(--red)':s.fearGreed<=44?'var(--orange)':s.fearGreed<=55?'var(--muted)':'var(--green)')+'">'+s.fearGreed+'</b></div>' : '')+'</td>') +
         (istFvg ? '' : '<td class="muted">'+
           ([s.pattern ? WL_PATTERN_LABEL[s.pattern] : '', s.candles ? WL_CANDLE_LABEL[s.candles] : '', s.pivotLevel ? WL_PIVOT_KURZ[s.pivotLevel] : '']
             .filter(Boolean).join(' · ') || '–') +
@@ -4114,7 +4114,7 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             '<th class="wl-sortable" data-sort="date">Datum'+(sortSpalte==='date'?(sortRichtung==='asc'?' ▲':' ▼'):'')+'</th>' +
             '<th>Trade</th>' +
             '<th class="wl-sortable" data-sort="asset">Asset'+(sortSpalte==='asset'?(sortRichtung==='asc'?' ▲':' ▼'):'')+'</th>' +
-            '<th>TF</th><th>Setup</th>'+(istFvg ? '' : '<th>Phase</th><th>Pattern</th>')+(ohneBottomExtras ? '' : '<th>Divergenz</th>') +
+            '<th>TF</th><th>Setup</th>'+(ohneBottomExtras ? '' : '<th>Phase</th>')+(istFvg ? '' : '<th>Pattern</th>')+(ohneBottomExtras ? '' : '<th>Divergenz</th>') +
             '<th>Note</th><th>Ergebnis</th><th>Notiz</th><th></th>' +
           '</tr>' + wlFilterZeileHtml(alleSignale) + '</thead>' +
           '<tbody>'+tabelle+'</tbody>' +
