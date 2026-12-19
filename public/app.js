@@ -4091,7 +4091,9 @@ function wlBaueSeite(STRATEGIE, SFX, PAGEID){
             ? '<select id="wlNewTf'+SFX+'" style="max-width:90px"><option value="">TF</option>'+WL_FVG_TFS.map(t => '<option>'+t+'</option>').join('')+'</select>'
             : '<input type="text" id="wlNewTf'+SFX+'" placeholder="TF (z.B. 1D)" maxlength="20" style="max-width:90px">') +
           '<select id="wlNewStatus'+SFX+'">'+statusOptionsHtml('')+'</select>' +
-          '<input type="text" id="wlNewTradeId'+SFX+'" placeholder="Trade-ID" maxlength="40" title="Gleiche Trade-ID = gehört zum selben Trade" style="max-width:90px">' +
+          // Kleiner Hinweis unter dem Feld: naechste freie Trade-ID (Klick traegt sie ein)
+          '<span class="wl-new-tid"><input type="text" id="wlNewTradeId'+SFX+'" placeholder="Trade-ID" maxlength="40" title="Gleiche Trade-ID = gehört zum selben Trade" style="max-width:90px">' +
+            '<small class="wl-new-tid-hint" title="Klicken zum Eintragen" onclick="var i=document.getElementById(\'wlNewTradeId'+SFX+'\'); i.value=\''+tradeIdInfo.naechsteFrei+'\'; i.focus();">nächste frei: <b>'+tradeIdInfo.naechsteFrei+'</b>'+(tradeIdInfo.hoechste ? ' · höchste: '+tradeIdInfo.hoechste : '')+'</small></span>' +
           '<input type="text" id="wlNewNotiz'+SFX+'" placeholder="Notiz (optional)" maxlength="200" style="flex:1;min-width:140px">' +
           '<button type="submit">+ Hinzufügen</button>' +
         '</div>' +

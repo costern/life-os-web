@@ -1078,3 +1078,8 @@ a { color:var(--accent); }
 .wl-mtf-info{font-size:12px;margin-top:6px}
 
 .wl-mtf-hinweis{font-size:11px;padding-bottom:7px}
+
+/* Hinweis "naechste freie Trade-ID" unter dem Eingabefeld der Hinzufuegen-Zeile */
+.wl-new-tid{display:inline-flex;flex-direction:column;gap:1px}
+.wl-new-tid-hint{font-size:10.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.wl-new-tid-hint:hover{color:var(--ink)}
